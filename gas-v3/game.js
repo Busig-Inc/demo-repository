@@ -53,9 +53,9 @@ try {
 const titles = [
   'Особо чистый газ',
   'Подготовка: с кем поговорить',
-  'Откуда взять деньги',
-  'На каких условиях брать деньги?',
-  'Как разделить время команды?',
+  'Откуда взять финансирование',
+  'На каких условиях привлекать финансирование?',
+  'Как разделить время группы?',
   'Что укрепит лабораторию?',
   'Как расширяться?',
   'Как ответить конкуренту?',
@@ -716,7 +716,7 @@ function schedule() {
                       m.orders && 'заводские заказы',
                     ]
                       .filter(Boolean)
-                      .join(' и ') || 'работа') +
+                      .join(' и ') || 'всё') +
                     ' не успеем».'
                 : 'Лена: «На обязательства времени хватает».',
               m.need > m.capacity,
@@ -1139,7 +1139,7 @@ function history() {
     'Команда: ' + a[3],
     'Защита: ' + a[4],
     'Развитие: ' + a[5],
-    'Ответ на удар: ' + a[6],
+    'Ответ конкуренту: ' + a[6],
     'Финал: ' + verdict(m, s).ending,
   ]
   const last = CASE_COUNT // после последней карточки идут вопросы
@@ -1247,7 +1247,7 @@ function render(reset = false) {
     'К итогам лаборатории',
     'Вернуться к результатам кейса 1',
   ][i]
-  root.innerHTML = `<header><strong>Архитектура финансирования</strong>${i >= 1 && i <= 7 ? worldTabs() : '<span>Кейс 01 · Особо чистый газ</span>'}<div class="progress">${i > 0 && i < 8 ? 'Акт ' + (i < 5 ? 'I' : i < 7 ? 'II' : 'III') : i > 7 ? 'Итоги' : 'Вступление'}${i > 0 && i < 8 ? bars(i, 7) + i + ' / 7' : ''}</div>${i >= 1 && i <= 7 ? '' : btn('worldopen', 'Мир', 'book')}${btn('allcases', 'Все кейсы', 'book')}${btn('help', 'Как играть', 'book')}${btn('facts', 'Факты', 'book')}${btn('book', icon('book') + ' Книжка', 'book')}${playerChip()}</header>
+  root.innerHTML = `<header><strong>Архитектура финансирования</strong>${i >= 1 && i <= 7 ? worldTabs(i === 1) : '<span>Кейс 01 · Особо чистый газ</span>'}<div class="progress">${i > 0 && i < 8 ? 'Акт ' + (i < 5 ? 'I' : i < 7 ? 'II' : 'III') + ' · шаг ' : i > 7 ? 'Итоги' : 'Вступление'}${i > 0 && i < 8 ? bars(i, 7) + i + ' / 7' : ''}</div>${i >= 1 && i <= 7 ? '' : btn('worldopen', 'Мир', 'book')}${btn('allcases', 'Все кейсы', 'book')}${btn('help', 'Как играть', 'book')}${btn('facts', 'Факты', 'book')}${btn('book', icon('book') + ' Книжка', 'book')}${playerChip()}</header>
  <main class="${i === 1 ? 'planning' : ''}"><article>${i === 9 ? actStatus(3) : ''}${screens[i]()}</article></main>
  <footer>${i ? btn('back', icon('back') + (i === 10 ? 'К карте пути' : 'Назад'), 'quiet') : devLink()}
  ${i === 1 ? btn('agenda', 'Ежедневник · ' + m.days + ' дн. · ' + money(m.wallet), 'quiet') : ''}<small role="status">${i === 3 && m.co > m.wallet ? 'Недостаточно денег для софинансирования' : resetNotice || (i > 0 && i < 8 ? 'Суммы и условия — учебные допущения' : '')}</small>

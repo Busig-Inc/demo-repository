@@ -17,7 +17,7 @@ export const PLACES = [
     img: 'place-lab.jpeg',
     who: ['pavel'],
     what: 'Здесь работает ваша группа и стоит первая установка. Время на ней делится между опытами и заказами.',
-    do: 'Распределение времени группы между опытами и заказами. Здесь вы решаете, сколько оставить науке.',
+    do: 'Здесь решается, сколько времени группы уходит на опыты, а сколько на заказы.',
   },
   {
     id: 'shop',
@@ -27,8 +27,8 @@ export const PLACES = [
     name: 'Цех',
     img: 'place-shop.jpeg',
     who: ['lena'],
-    what: 'Пустое помещение с одним столом. Если вы найдёте деньги, здесь встанет вторая установка.',
-    do: 'Встреча с Леной: как обслуживать вторую установку и сколько это стоит.',
+    what: 'Помещение с одним столом. Вторая установка появляется здесь, когда лаборатория находит на неё финансирование.',
+    do: 'Лена рассказывает, как обслуживать вторую установку и сколько это стоит.',
   },
   {
     id: 'admin',
@@ -39,7 +39,7 @@ export const PLACES = [
     img: 'place-admin.jpeg',
     who: ['prorector'],
     what: 'Здесь решают, что подписывать и от чьего имени. Лаборатория не юридическое лицо, договоры подписывает институт.',
-    do: 'Встреча с проректором: кто подписывает договор и чьи права на технологию.',
+    do: 'Проректор объясняет, кто подписывает договор и кому принадлежат права на технологию.',
   },
   {
     id: 'fund',
@@ -50,7 +50,7 @@ export const PLACES = [
     img: 'place-fund.jpeg',
     who: ['fund'],
     what: 'Здесь принимают заявки на гранты. Решение по заявке занимает квартал, деньги приходят частями.',
-    do: 'Подать заявку заранее, чтобы решение пришло на квартал раньше.',
+    do: 'Заявка подаётся заранее: тогда решение приходит на квартал раньше.',
   },
   {
     id: 'expo',
@@ -61,7 +61,7 @@ export const PLACES = [
     img: 'place-expo.jpeg',
     who: ['buyer'],
     what: 'Отраслевая выставка: стенды заводов, у каждого человек с визитками. Хорошее место, чтобы найти покупателей.',
-    do: 'Найти покупателей и, возможно, промышленного партнёра.',
+    do: 'Здесь находятся покупатели и, возможно, промышленный партнёр.',
   },
   {
     id: 'arkady',
@@ -72,7 +72,7 @@ export const PLACES = [
     img: 'place-arkady.jpeg',
     who: ['arkady'],
     what: 'Завод, который уже полтора года покупает ваш газ. Окно кабинета выходит на двор со складом баллонов.',
-    do: 'Договор с Аркадием, если вы решите брать у него деньги на установку.',
+    do: 'Здесь заключается договор с Аркадием, если лаборатория берёт у него деньги на установку.',
   },
   {
     id: 'patent',
@@ -83,7 +83,7 @@ export const PLACES = [
     img: 'place-patent.jpeg',
     who: ['lawyer'],
     what: 'Контора в городе. Поверенный объясняет, что можно защитить патентом, а что лучше держать в секрете.',
-    do: 'Встреча с поверенным: подготовить международную заявку дешевле на 400 $.',
+    do: 'С участием поверенного международная заявка обходится на 400 $ дешевле.',
   },
   {
     id: 'analysis',
@@ -93,8 +93,8 @@ export const PLACES = [
     name: 'Независимая лаборатория',
     img: 'place-analysis.jpeg',
     who: ['lab'],
-    what: 'Здесь проверят чистоту вашего газа и выдадут документ. Без такого документа технологию по лицензии не передать.',
-    do: 'Сдать баллон на анализ и получить протокол чистоты.',
+    what: 'Здесь проверяют чистоту газа и выдают документ. Без такого документа технологию по лицензии не передать.',
+    do: 'Баллон сдаётся на анализ, после него выдаётся протокол чистоты.',
   },
 ]
 
@@ -124,7 +124,7 @@ export const PEOPLE = [
     role: 'Аспирант',
     place: 'Лаборатория',
     bio: 'Его опыты идут на той же установке, что и заказы. Ему нужно закончить серию до защиты.',
-    topic: 'Сколько времени установки нужно науке.',
+    topic: 'Сколько времени сотрудникам нужно оставить на внутрилабораторные исследования.',
   },
   {
     id: 'prorector',
@@ -247,7 +247,7 @@ const SOURCES = [
 
 export const ROLE = {
   title: 'Вы заведуете лабораторией',
-  text: 'Группа из шести человек получила газ такой чистоты, что он подходит заводам, которые делают микросхемы. Институт даёт стены и зарплаты, а на развитие денег нет. Вам нужно решить, откуда взять деньги на вторую установку и чем за них заплатить.',
+  text: 'Группа из шести человек получила газ такой чистоты, что он подходит заводам, которые делают микросхемы. Институт обеспечивает лабораторию базовым оборудованием и скромными зарплатами, а на развитие денег нет. Вам нужно решить, откуда взять деньги на вторую установку и чем за них заплатить.',
   can: 'Вы можете встречаться с людьми, подавать заявки и договариваться об условиях.',
   cannot:
     'Вы не можете подписывать договоры от своего имени и тратить больше, чем у вас есть.',
@@ -348,7 +348,7 @@ function mapTab() {
 function peopleTab() {
   return `<div class="people">${PEOPLE.map(
     (p) =>
-      `<div class="person">${avatar(p)}<div><h3>${esc(p.name)}</h3><span class="role">${esc(p.role)}</span><p>${esc(p.bio)}</p><p class="meta"><b>Где найти:</b> ${esc(p.place)}<br><b>О чём разговор:</b> ${esc(p.topic)}</p></div></div>`,
+      `<div class="person">${avatar(p)}<div><h3>${esc(p.name)}</h3><span class="role">${esc(p.role)}</span><p>${esc(p.bio)}</p><p class="meta"><b>Где найти:</b> ${esc(p.place)}<br><b>Тема встречи:</b> ${esc(p.topic)}</p></div></div>`,
   ).join('')}</div>`
 }
 
@@ -368,9 +368,9 @@ function budgetTab() {
   const total = costs.reduce((a, [, v]) => a + v, 0)
   return `<div class="wgrid"><section class="panel"><h2>На подготовку: 1 500 $ и 10 дней</h2><p>На встречи уходят дни, на некоторые ещё и деньги. Успеть всё нельзя, поэтому стоит выбирать самые оптимальные варианты.</p>${meetings}</section>
 <section class="panel"><h2>Вторая установка: ${money(total)}</h2><p>Эти деньги нужно потратить на четыре статьи.</p>${estimate}</section>
-<section class="panel wide"><h2>Откуда можно взять деньги</h2><div class="sources">${SOURCES.map(
+<section class="panel wide"><h2>Источники финансирования</h2><div class="sources">${SOURCES.map(
     ([n, when, give, risk]) =>
-      `<div><h3>${esc(n)}</h3><p><b>Когда.</b> ${esc(when)}</p><p><b>Что потребует.</b> ${esc(give)}</p><p><b>Что ляжет на группу.</b> ${esc(risk)}</p></div>`,
+      `<div><h3>${esc(n)}</h3><p><b>Сроки.</b> ${esc(when)}</p><p><b>Требуемые ресурсы.</b> ${esc(give)}</p><p><b>Риски.</b> ${esc(risk)}</p></div>`,
   ).join('')}</div></section></div>`
 }
 
@@ -383,10 +383,10 @@ function roleTab() {
 }
 
 /** Содержимое мира целиком: вкладки и выбранная вкладка. */
-export const worldTabs = () =>
+export const worldTabs = (active = true) =>
   `<nav class="wtabs" role="tablist">${TABS.map(
     ([id, n]) =>
-      `<button data-w="tab:${id}" role="tab" aria-selected="${ws.tab === id}" class="${ws.tab === id ? 'on' : ''}">${n}</button>`,
+      `<button data-w="tab:${id}" role="tab" aria-selected="${active && ws.tab === id}" class="${active && ws.tab === id ? 'on' : ''}">${n}</button>`,
   ).join('')}</nav>`
 export const worldBody = () =>
   `<div class="world">${{ map: mapTab, people: peopleTab, budget: budgetTab, words: wordsTab, role: roleTab }[ws.tab]()}</div>`
@@ -406,7 +406,7 @@ if (typeof document !== 'undefined') {
     'wheel',
     (e) => {
       const box = e.target.closest?.('.mapimg')
-      if (!box) return
+      if (!box || e.target.closest('.wcard')) return
       e.preventDefault()
       const r = box.getBoundingClientRect()
       zoomAt(
@@ -420,7 +420,7 @@ if (typeof document !== 'undefined') {
   )
   document.addEventListener('pointerdown', (e) => {
     const box = e.target.closest?.('.mapimg')
-    if (!box || e.target.closest('.zoom') || e.button !== 0) return
+    if (!box || e.target.closest('.zoom, .wcard') || e.button !== 0) return
     drag = { box, x: e.clientX, y: e.clientY, moved: false }
   })
   document.addEventListener('pointermove', (e) => {
@@ -460,4 +460,22 @@ if (typeof document !== 'undefined') {
     },
     true,
   )
+}
+
+// Картинки мест, портреты и иллюстрации экранов подгружаются заранее, пока игрок читает вход и знакомство,
+// чтобы карточки на карте не ждали фото.
+if (typeof window !== 'undefined' && typeof Image !== 'undefined') {
+  const art = ['lab', 'team', 'desk', 'factory', 'klaus', 'crisis', 'closed', 'company']
+  const urls = [
+    IMG + MAP.file,
+    ...PLACES.map((p) => IMG + p.img),
+    ...PEOPLE.filter((p) => p.photo).map((p) => `${resourceRoot}portraits/gas/${p.photo}`),
+    ...art.map((n) => `${resourceRoot}illustrations/gas/${n}.jpeg`),
+  ]
+  const run = () =>
+    urls.forEach((u) => {
+      new Image().src = u
+    })
+  if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 1500 })
+  else setTimeout(run, 300)
 }

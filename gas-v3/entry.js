@@ -1,7 +1,7 @@
 // Вход и знакомство. Подключается одной строкой в game.js (см. ИНСТРУКЦИЯ_РАЗРАБОТЧИКУ.md).
 // Кнопки здесь используют data-e, поэтому обработчик игры (button[data-a]) их не видит.
 import { E } from './entry.texts.js'
-import { atlasHtml, atlasSelect } from './atlas.js'
+import { atlasHtml, atlasSelect, atlasZoom } from './atlas.js'
 import { resourceRoot } from './resources.js'
 import {
   worldState,
@@ -124,20 +124,19 @@ export function gate(root, start, { force = false } = {}) {
     if (step === 0) {
       const L = E.login
       root.classList.add('bleed')
-      root.innerHTML = `<div class="v1stage"><main class="v1start">
+      root.innerHTML = `<div class="v1stage"><div class="v1pan"></div><main class="v1start">
 <img src="${resourceRoot}../logo/logo-stacked.svg" alt="Архитектура финансирования">
 <p class="tl">${L.tagline}</p>
-<form data-e="form" class="entry">
+<form data-e="form" class="v1form">
 <label>${L.name}<input name="name" autocomplete="off" maxlength="30" placeholder="${L.namePh}" value="${esc(form.name)}" aria-invalid="${!!errors.name}"></label>
 <small class="hint">${errors.name ? `<span class="warn">${errors.name}</span>` : L.nameHint}</small>
 <label>${L.group}<input name="group" autocomplete="off" maxlength="12" placeholder="${L.groupPh}" value="${esc(form.group)}" aria-invalid="${!!errors.group}"></label>
 <small class="hint">${errors.group ? `<span class="warn">${errors.group}</span>` : L.groupHint}</small>
-<label class="check"><input type="checkbox" name="consent" aria-label="Согласие на обработку данных" ${form.consent ? 'checked' : ''}> <span>${L.consent}</span></label>
+<label class="check"><input type="checkbox" name="consent" ${form.consent ? 'checked' : ''}> <span>${L.consent}</span></label>
 <details class="privacy"><summary>${L.consentMore}</summary><p>${L.privacy}</p></details>
-${errors.consent ? `<small class="hint warn">${errors.consent}</small>` : ''}
+${errors.consent ? `<small class="hint warn cerr" role="alert">${errors.consent}</small>` : ''}
 </form>
 <button data-e="login" class="v1go">${L.next}</button>
-<small class="dsk">Версия для компьютера</small>
 </main></div>`
       return
     }
@@ -168,7 +167,7 @@ ${errors.consent ? `<small class="hint warn">${errors.consent}</small>` : ''}
   }
 
   const readForm = () => {
-    const f = root.querySelector('form.entry')
+    const f = root.querySelector('form[data-e="form"]')
     if (!f) return
     form = {
       name: f.elements.name.value,
@@ -180,8 +179,10 @@ ${errors.consent ? `<small class="hint warn">${errors.consent}</small>` : ''}
     try {
       localStorage.setItem(DONE, '1')
     } catch {}
+    root.classList.remove('bleed')
     root.removeEventListener('click', onClick)
     root.removeEventListener('keydown', onKey)
+    root.removeEventListener('change', onChange)
     start()
   }
   function login() {
@@ -204,15 +205,28 @@ ${errors.consent ? `<small class="hint warn">${errors.consent}</small>` : ''}
     step = 1
     draw()
   }
+  function goBack() {
+    if (step === 1 && atlasDone === false) {
+      if (player && onboarded()) return finish()
+      step = 0
+    } else if (step === 1) atlasDone = false
+    else step -= 1
+    draw()
+  }
   function onClick(e) {
     if (worldClick(e)) return draw()
     const b = e.target.closest('button[data-e]')
     if (!b) return
     const act = b.dataset.e
     if (act === 'login') return login()
+    if (act === 'zoom') {
+      atlasZoom(b.dataset.id)
+      return draw()
+    }
     if (act === 'pt') {
       atlasSelect(b.dataset.id)
-      return draw()
+      draw()
+      return root.querySelector(`[data-e="pt"][data-id="${b.dataset.id}"]`)?.focus()
     }
     if (act === 'case') {
       atlasDone = true
@@ -223,15 +237,18 @@ ${errors.consent ? `<small class="hint warn">${errors.consent}</small>` : ''}
       step += 1
       return draw()
     }
-    if (act === 'back') {
-      if (step === 1 && atlasDone === false) step = 0
-      else if (step === 1) atlasDone = false
-      else step -= 1
-      return draw()
-    }
+    if (act === 'back') return goBack()
     if (act === 'skip') return finish()
   }
+  const onChange = (e) => {
+    if (e.target.name === 'consent' && e.target.checked)
+      root.querySelector('.cerr')?.remove()
+  }
   const onKey = (e) => {
+    if (e.key === 'Escape' && step === 1 && !atlasDone) {
+      e.preventDefault()
+      return goBack()
+    }
     if (
       e.key === 'Enter' &&
       step === 0 &&
@@ -243,6 +260,7 @@ ${errors.consent ? `<small class="hint warn">${errors.consent}</small>` : ''}
   }
   root.addEventListener('click', onClick)
   root.addEventListener('keydown', onKey)
+  root.addEventListener('change', onChange)
   draw()
   const first = root.querySelector('input[name="name"]')
   if (first) first.focus()

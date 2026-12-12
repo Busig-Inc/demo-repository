@@ -6,7 +6,7 @@ export const QUESTIONS = [
   // Идентификаторы не менять: по ним ответы читает страница ведущего и таблица.
   ['prices', 'Какое своё решение в игре вы бы сейчас приняли иначе и почему?'],
   ['weak', 'Какая часть вашего плана самая слабая и как её укрепить?'],
-  ['second', 'Какой второй источник денег доступен вашей организации?'],
+  ['second', 'Какой второй источник финансирования доступен вашей организации?'],
   ['keep', 'Что из игры вы попробуете применить в своей работе в ближайший месяц?'],
 ]
 
@@ -36,7 +36,7 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 export function reflectionHtml(status = '') {
   const r = loadReflection()
   return `<section class="panel reflection"><h2>Ваши выводы</h2>
-<p>Ответьте своими словами. Правильных ответов нет.</p>
+<p>Ответьте своими словами. Правильных решений нет.</p>
 ${QUESTIONS.map(([id, q]) => `<label class="ask"><span>${esc(q)}</span><textarea data-r="${id}" rows="3" maxlength="2000">${esc(r[id] || '')}</textarea></label>`).join('')}
 <div class="chips"><button data-a="refl:send" class="primary">${CONFIG.sheetUrl ? 'Сохранить и отправить ведущему' : 'Сохранить ответы'}</button><button data-a="refl:file" class="quiet">Скачать мой результат</button></div>
 <p class="note" role="status">${esc(status)}</p></section>`

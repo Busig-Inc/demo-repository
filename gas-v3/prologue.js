@@ -43,8 +43,7 @@ export function talkHtml(s, dev = false) {
   if (!T.length && !s.tin) {
     return `<div class="cover"><div class="talk">${tag}<h1>Особо<br>чистый газ</h1>
 <p class="setting">Вечер. Вы задержались в лаборатории, и в дверях появляется Аркадий. Он уже полтора года покупает у вас газ и обычно звонит заранее. Сегодня он пришёл без звонка.</p>
-<button data-a="tin" class="primary">Дальше</button>
-<small>Это вступление. Семь решений начнутся после него.</small></div></div>`
+<button data-a="tin" class="primary">Дальше</button></div></div>`
   }
   const last = T.length - 1
   const prev = T.length
