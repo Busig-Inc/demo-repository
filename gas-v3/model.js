@@ -2,6 +2,7 @@ export const money = (n) => Math.round(n).toLocaleString('ru-RU') + ' $'
 export const initial = () => ({
   page: 0,
   rush: false,
+  talk: [],
   visits: [],
   done: [],
   lines: [],
@@ -241,7 +242,7 @@ export function model(s) {
   const exclusive = (inv && !t('free')) || (ind && !t('open'))
   const shared = inv && !t('rights')
   const share = inv
-    ? ((t('half') ? 50 : 35) - (s.amount.inv > 6000 ? 10 : 0)) / 100
+    ? ((t('half') ? 50 : 35) - (s.amount.inv > 6000 ? (s.talk?.[1] === 1 ? 15 : 10) : 0)) / 100
     : 1
   const volume = inv && !t('four') ? 6 : 4
   const orderTime = has('orders') ? (s.orders === 'big' ? 3 : 2) : 0
@@ -341,10 +342,11 @@ export function model(s) {
       (p('next') && science >= 40 && q >= 3 ? 1000 : 0) +
       (a('help') && rescue && q === 3 ? 6000 : 0) +
       grantFree(time)
-    const income = sales + aid + (a('research') && q > 4 ? 2000 : 0)
+    const development = a('research') && q > 4 ? 2000 : 0
+    const income = sales + aid + development
     const expenses = burn + loan(time) + (a('help') && !rescue ? 840 : 0)
     bank += income - expenses
-    return { q, sales, income, expenses, bank }
+    return { q, sales, aid, development, income, expenses, bank }
   })
   const endScience = closed ? 100 : science
   const ending =
@@ -432,6 +434,7 @@ export function locks(s, group, key) {
       2,
       'Заём и инвестор занимают одно место в смете',
     )
+    block(key === 'inv' && s.talk?.[0] === 2, 1, 'Вы не поддержали разговор с Аркадием')
     block(s.funds.length >= 2, 2, 'Оба места заняты')
     block(
       s.funds.includes('science') || (key === 'science' && s.funds.length),
