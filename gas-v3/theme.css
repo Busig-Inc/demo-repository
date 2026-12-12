@@ -1,0 +1,25 @@
+@font-face {
+  font-family: Golos;
+  src: url(/fonts/GolosText-Variable.ttf);
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  --paper: #f5f3ed;
+  --ink: #22251f;
+  --soft: #565d55;
+  --line: #d4d4ca;
+  --green: #244631;
+  --wash: #e5ebdf;
+  --card: #fffefaed;
+  --warn: #99431f;
+  --radius: 15px;
+  --lab: url(/img/gas-v3/lab.webp);
+  --team: url(/img/gas-v3/team.webp);
+  --plate: url(/img/gas-v3/sketch.webp);
+  --font: Golos, Arial, sans-serif;
+}
+:root {
+  --factory: url(/img/gas-v3/factory.webp);
+  --desk: url(/img/gas-v3/desk.webp);
+}
