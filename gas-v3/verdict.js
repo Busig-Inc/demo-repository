@@ -123,7 +123,7 @@ export function verdict(m, s) {
     s.funds.includes('inv') || s.funds.includes('industry') || m.joint
   const ending = dead
     ? partner
-      ? 'Лаборатория распадается и переходит в исследовательский отдел компании'
+      ? 'Лаборатория распадается и переоформляется в R&D-отдел компании'
       : 'Исследование остановлено'
     : m.ending
   const deadText = dead
