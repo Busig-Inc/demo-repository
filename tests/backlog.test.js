@@ -54,6 +54,37 @@ function drag(w, source, target) {
 afterEach(async () => { for (const w of windows.splice(0)) { await w.happyDOM.abort(); w.close(); } });
 
 describe('редактор бэклога', () => {
+  it.each([undefined, '3.5', '0', ''])('создаёт задачу с часом по умолчанию и сохраняет выбранную оценку %s', async (hours) => {
+    const w = await openPage(''); await login(w); click(w, '[data-tab="backlog"]'); click(w, '#addBtn');
+    expect(w.document.querySelector('#mPlan').value).toBe('1');
+    w.document.querySelector('#mName').value = 'Новая оценка';
+    if (hours !== undefined) w.document.querySelector('#mPlan').value = hours;
+    click(w, '#mSave');
+    await vi.waitFor(() => expect(Object.values(saved(w).tasks).find(t => t.name === 'Новая оценка')?.plan).toBe(hours === undefined || hours === '' ? 1 : Number(hours)));
+  });
+  it('сохраняет выбранные Даниилом часы при редактировании и повторном открытии', async () => {
+    const w = await openPage(''); await login(w); click(w, '[data-tab="backlog"]'); click(w, '[data-open="t1"]');
+    expect(w.document.querySelector('#mPlan').value).toBe('2');
+    w.document.querySelector('#mPlan').value = '4.5'; click(w, '#mSave');
+    await vi.waitFor(() => expect(saved(w).tasks.t1.plan).toBe(4.5));
+    click(w, '[data-open="t1"]'); expect(w.document.querySelector('#mPlan').value).toBe('4.5');
+  });
+  it('показывает 40% задач в КТ3, когда четыре готовые задачи ещё не оценены в часах', async () => {
+    const data = initial(); data.tasks = {};
+    for (let i = 0; i < 10; i++) data.tasks['t' + i] = { id: 't' + i, code: '6.' + i, name: 'Материал к защите ' + i, owner: daniil, status: i >= 2 && i < 6 ? 'done' : 'plan', order: i, stage: 6, ms: 'k3', plan: i === 0 ? 6 : i === 1 ? 2 : 0, comp: 'c_proj' };
+    const w = await openPage('', data);
+    const checkpoint = Array.from(w.document.querySelectorAll('.hero .kpi')).find(el => el.textContent.includes('КТ3'));
+    expect(checkpoint.textContent).toContain('Готово 40% задач');
+    expect(checkpoint.textContent).toContain('4 из 10');
+    expect(Object.values(saved(w).tasks).filter(t => t.plan === 0)).toHaveLength(8);
+  });
+  it('сохраняет расчёт объёма по часам, когда оценки есть у каждой задачи', async () => {
+    const data = initial(); data.tasks.t1.ms = 'k3'; data.tasks.t1.plan = 6;
+    data.tasks.t2 = { ...data.tasks.t1, id: 't2', code: '6.2', name: 'Показ игры', plan: 2, status: 'done' };
+    const w = await openPage('', data);
+    const checkpoint = Array.from(w.document.querySelectorAll('.hero .kpi')).find(el => el.textContent.includes('КТ3'));
+    expect(checkpoint.textContent).toContain('Готово 25% объёма по часам');
+  });
   it('оставляет участникам только просмотр и не принимает изменение через событие', async () => {
     const w = await openPage('Ксения Попова'); click(w, '[data-tab="backlog"]');
     expect(w.document.querySelector('[data-f2="status"]').disabled).toBe(true);

@@ -429,7 +429,9 @@ function loggedBy(n){var s=0;Object.keys(times).forEach(function(k){if(times[k].
 function sum(a,f){return a.reduce(function(s,t){return s+(f==='fact'?factOf(t):num(t[f]))},0)}
 function done(a){return a.filter(function(t){return t.status==='done'})}
 function pct(a){return a.length?Math.round(done(a).length/a.length*100):0}
-function pctH(a){var p=sum(a,'plan');return p?Math.round(sum(done(a),'plan')/p*100):pct(a)}
+function progressByHours(a){return a.length>0&&a.every(function(t){return num(t.plan)>0})}
+function pctH(a){return progressByHours(a)?Math.round(sum(done(a),'plan')/sum(a,'plan')*100):pct(a)}
+function progressText(a){return pctH(a)+'% '+(progressByHours(a)?'объёма по часам':'задач ('+done(a).length+' из '+a.length+')')}
 var TODAY=(function(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)})();
 function days(iso){return Math.round((Date.parse(iso+'T00:00:00Z')-Date.parse(TODAY+'T00:00:00Z'))/864e5)}
 function dayWord(n){var a=Math.abs(n)%100,b=a%10;return (a>10&&a<20)?'дней':b===1?'день':(b>1&&b<5)?'дня':'дней'}
@@ -551,8 +553,8 @@ function vHome(){
   var next=MS.filter(function(m){return m[3]&&m[3]>=TODAY&&m[6]!=='w'}).sort(function(a,b){return a[3]<b[3]?-1:1}).slice(0,2);
   var h='<div class="hero">';
   next.forEach(function(m,i){var d=days(m[3]),a=all.filter(function(t){return t.ms===m[0]});
-    h+='<div class="kpi'+(i===0?' hot':'')+'"><span class="lbl">'+esc(m[1]+' · '+m[2])+'</span><div class="v">'+(d===0?'сегодня':d+' '+dayWord(d))+'</div><div class="cap">'+esc(m[4])+'. Готово '+pctH(a)+'% объёма</div></div>'});
-  h+='<div class="kpi"><span class="lbl">Весь бэклог</span><div class="v">'+pctH(all)+'%</div><div class="bar"><i style="width:'+pctH(all)+'%"></i></div><div class="cap">'+done(all).length+' из '+all.length+' задач · '+fmt(sum(done(all),'plan'))+' из '+fmt(sum(all,'plan'))+' ч</div></div>';
+    h+='<div class="kpi'+(i===0?' hot':'')+'"><span class="lbl">'+esc(m[1]+' · '+m[2])+'</span><div class="v">'+(d===0?'сегодня':d+' '+dayWord(d))+'</div><div class="cap">'+esc(m[4])+'. Готово '+progressText(a)+'</div></div>'});
+  h+='<div class="kpi"><span class="lbl">Весь бэклог</span><div class="v">'+pctH(all)+'%</div><div class="cap muted">'+(progressByHours(all)?'Объём по часам':'Готовность по задачам')+'</div><div class="bar"><i style="width:'+pctH(all)+'%"></i></div><div class="cap">'+done(all).length+' из '+all.length+' задач · '+fmt(sum(done(all),'plan'))+' из '+fmt(sum(all,'plan'))+' ч</div></div>';
   h+='<div class="kpi"><span class="lbl">Часы: факт и план</span><div class="v">'+fmt(sum(all,'fact'))+' / '+fmt(sum(all,'plan'))+'</div><div class="cap">записей времени: '+Object.keys(times).length+'</div></div>';
   var doing=all.filter(function(t){return t.status==='doing'});
   h+='<div class="kpi"><span class="lbl">Сейчас в работе</span><div class="v">'+doing.length+'</div><div class="cap">на проверке: '+all.filter(function(t){return t.status==='review'}).length+'</div></div></div>';
@@ -563,7 +565,7 @@ function vHome(){
   h+='</section><section class="panel"><h2>'+ic('decision')+' В работе сейчас</h2><div class="cap muted">Что делает команда прямо сейчас</div>';
   h+=doing.length?'<ul class="list">'+doing.slice(0,8).map(function(t){return row(t,'<span class="sub num">'+fmt(num(t.plan))+' ч</span>')}).join('')+'</ul>':'<div class="empty">Пока ничего не взято в работу. Перетащите карточку на канбане или нажмите стрелку на ней.</div>';
   h+='</section></div><div class="grid g2" style="margin-top:14px"><section class="panel"><h2>'+ic('date')+' Контрольные точки</h2>';
-  MS.forEach(function(m){var a=all.filter(function(t){return t.ms===m[0]});h+='<div style="margin-top:12px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>'+esc(m[1]+'. '+m[2])+'</b><span class="cap muted">'+esc(m[4])+'</span></div><div class="bar"><i style="width:'+pctH(a)+'%"></i></div><div class="cap muted">'+a.length+' задач · '+fmt(sum(a,'plan'))+' ч · готово '+pctH(a)+'%</div></div>'});
+  MS.forEach(function(m){var a=all.filter(function(t){return t.ms===m[0]});h+='<div style="margin-top:12px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>'+esc(m[1]+'. '+m[2])+'</b><span class="cap muted">'+esc(m[4])+'</span></div><div class="bar"><i style="width:'+pctH(a)+'%"></i></div><div class="cap muted">'+a.length+' задач · '+fmt(sum(a,'plan'))+' ч · готово '+progressText(a)+'</div></div>'});
   h+='</section><div style="display:grid;gap:14px;align-content:start"><section class="panel"><h2>'+ic('events')+' Последние изменения</h2><div class="log">';
   h+=logs.length?logs.slice(0,10).map(function(l){return '<div><time>'+ago(l.ts)+'</time><span><b>'+esc(l.who)+'</b> · '+(l.code?'<span class="num">'+esc(l.code)+'</span> ':'')+esc(l.text)+'</span></div>'}).join(''):'<div class="muted cap">Изменений пока нет. Здесь появится, кто и что поменял.</div>';
   var q=[];var c14=all.filter(function(t){return t.code==='1.4'})[0];if(c14&&c14.status!=='done')q.push('Какой кейс берём в первую миссию? Задача 1.4 ещё не закрыта.');
@@ -637,7 +639,7 @@ function vBack(){
     '<td><select class="cell-in" data-f2="owner" data-id="'+id+'" aria-label="Исполнитель">'+OWNERS.map(function(n){return '<option'+(n===t.owner?' selected':'')+'>'+esc(n)+'</option>'}).join('')+'</select>'+((t.co||[]).length?' <span class="coav" title="Вместе с: '+esc(t.co.join(', '))+'">'+t.co.map(av).join('')+'</span>':'')+'</td>'+
     '<td><select class="cell-in pr-sel pr-'+p+'" data-f2="prio" data-id="'+id+'" aria-label="Приоритет" title="'+esc(PRN[p])+'">'+PRIO.map(function(x){return '<option value="'+x[0]+'"'+(x[0]===p?' selected':'')+'>'+x[0]+'</option>'}).join('')+'</select></td>'+
     '<td class="cap'+(overdue(t)?' warn-ic':'')+'">'+(d?(t.due?'':'до ')+fmtDate(d):'—')+'</td>'+
-    '<td class="r"><input class="cell-in n" type="number" min="0" step="0.5" value="'+num(t.plan)+'" data-f2="plan" data-id="'+id+'" aria-label="План, часы"></td>'+
+    '<td class="r"><input class="cell-in n" type="number" min="0" step="0.5" value="'+(t.plan==null||t.plan===''?1:num(t.plan))+'" data-f2="plan" data-id="'+id+'" aria-label="План, часы"></td>'+
     '<td class="r"><span class="num'+(overrun(t)?' warn-ic':'')+'">'+fmt(factOf(t))+'</span> <button class="close" data-tmopen="'+id+'" aria-label="Записать время" title="Записать время">+</button></td>'+
     '<td class="cap">'+esc((msOf(t.ms)||['','—'])[1])+'</td></tr>'}
   var g=tgroup,keys,keyOf,gname;
@@ -671,12 +673,12 @@ function vRoad(){
     if(m[3]&&!RNG[m[0]]){var x=pos(m[3]);track+='<i class="dt" style="left:'+x+'%"></i><span class="dl'+(x>70?' r':'')+'" style="left:'+x+'%">'+fmtDate(m[3])+'</span>'}
     else if(RNG[m[0]]){var r=RNG[m[0]];track+='<span class="rg" style="left:'+pos(r[0])+'%;width:'+(pos(r[1])-pos(r[0]))+'%">'+r[2]+'</span>'}
     else track+='<span class="nd">дата не установлена: '+esc(m[4])+'</span>';
-    h+='<div class="rl"><div class="rn"><b>'+esc(m[1])+'</b> '+esc(m[2])+'<div class="cap muted num">готово '+pctH(a)+'% · '+a.length+' задач</div></div><div class="rt">'+track+'</div></div>';
+    h+='<div class="rl"><div class="rn"><b>'+esc(m[1])+'</b> '+esc(m[2])+'<div class="cap muted num">готово '+progressText(a)+' · '+a.length+' задач</div></div><div class="rt">'+track+'</div></div>';
   });
   h+='</div></section><section class="paper" style="margin:14px 0"><span class="lbl">Версии игры по курсу</span><ul><li><b>MVP</b> до 20 ноября: дешёвая проверка, работает ли концепт.</li><li><b>SLC</b> до 17 декабря: игра простая, но проходится целиком без объяснений.</li><li><b>MLP</b> к Demo Day: игре хочется играть ещё раз.</li><li><b>MMP</b> после Demo Day: заказчик берёт игру в свою программу.</li></ul><p class="cap" style="margin-top:8px;color:var(--ink-2)">Первая рабочая версия 4 декабря нужна, чтобы успеть протестировать её до защиты. Источник: лекции проектного трека от 20.11 и 24.11.</p></section>';
   MS.forEach(function(m){
     var a=all.filter(function(t){return t.ms===m[0]});
-    h+='<section class="panel ms" data-task-field="ms" data-task-value="'+esc(m[0])+'"><div class="hd"><div><span class="lbl">'+esc(m[1]+' · '+m[4])+'</span><h2>'+esc(m[2])+'</h2></div><div class="cap muted num">'+a.length+' задач · '+fmt(sum(a,'plan'))+' ч · готово '+pctH(a)+'%</div></div><div class="cap muted">'+esc(m[5])+'</div><div class="bar"><i style="width:'+pctH(a)+'%"></i></div>';
+    h+='<section class="panel ms" data-task-field="ms" data-task-value="'+esc(m[0])+'"><div class="hd"><div><span class="lbl">'+esc(m[1]+' · '+m[4])+'</span><h2>'+esc(m[2])+'</h2></div><div class="cap muted num">'+a.length+' задач · '+fmt(sum(a,'plan'))+' ч · готово '+progressText(a)+'</div></div><div class="cap muted">'+esc(m[5])+'</div><div class="bar"><i style="width:'+pctH(a)+'%"></i></div>';
     var st={};a.forEach(function(t){(st[t.stage]=st[t.stage]||[]).push(t)});
     Object.keys(st).sort(function(x,y){return x-y}).forEach(function(k){h+='<div class="stage"><span class="lbl">'+(k>0?'Этап '+k+' · ':'')+esc(STAGES[k]||'')+'</span></div><ul class="list">'+st[k].map(function(t){return row(t,'<span class="sub num">'+fmt(num(t.plan))+' ч</span>')}).join('')+'</ul>'});
     if(!a.length)h+='<div class="empty">Задач нет</div>';
@@ -691,7 +693,7 @@ function vPbs(){
   CATS.forEach(function(c){
     h+='<section class="cat"><span class="lbl">'+c[1]+'</span><div class="grid g3">';
     COMPS.filter(function(x){return x[1]===c[0]}).forEach(function(x){var a=all.filter(function(t){return t.comp===x[0]});
-      h+='<div class="panel comp" data-task-field="comp" data-task-value="'+esc(x[0])+'"><h3>'+esc(x[2])+'</h3><div class="bar"><i style="width:'+pctH(a)+'%"></i></div><div class="cap muted num">'+a.length+' задач · '+fmt(sum(a,'plan'))+' ч · готово '+pctH(a)+'%</div><ul class="list">'+a.map(function(t){return row(t)}).join('')+(a.length?'':'<li class="cap muted">Задач нет</li>')+'</ul></div>'});
+      h+='<div class="panel comp" data-task-field="comp" data-task-value="'+esc(x[0])+'"><h3>'+esc(x[2])+'</h3><div class="bar"><i style="width:'+pctH(a)+'%"></i></div><div class="cap muted num">'+a.length+' задач · '+fmt(sum(a,'plan'))+' ч · готово '+progressText(a)+'</div><ul class="list">'+a.map(function(t){return row(t)}).join('')+(a.length?'':'<li class="cap muted">Задач нет</li>')+'</ul></div>'});
     h+='</div></section>';
   });
   return h;
@@ -703,7 +705,7 @@ function vPeople(){
   OWNERS.forEach(function(n){var a=all.filter(function(t){return hasOwner(t,n)});if(!a.length&&(n==='Не назначен'))return;
     var p=PEOPLE.filter(function(x){return x[0]===n})[0],pl=sum(a,'plan'),open=a.filter(function(t){return t.status!=='done'});
     h+='<section class="panel"><div style="display:flex;gap:10px;align-items:center">'+av(n)+'<div><h2 style="margin:0">'+esc(n)+'</h2><div class="cap muted">'+esc(p?p[1]:n==='Команда'?'Общие задачи':'Нужно назначить')+'</div></div></div>'+
-    '<div class="bar"><i style="width:'+pctH(a)+'%"></i></div><div class="cap muted num">'+a.length+' задач · план '+fmt(pl)+' ч ('+(tot?Math.round(pl/tot*100):0)+'% объёма) · факт '+fmt(sum(a,'fact'))+' ч · готово '+pctH(a)+'%</div>'+
+    '<div class="bar"><i style="width:'+pctH(a)+'%"></i></div><div class="cap muted num">'+a.length+' задач · план '+fmt(pl)+' ч ('+(tot?Math.round(pl/tot*100):0)+'% объёма) · факт '+fmt(sum(a,'fact'))+' ч · готово '+progressText(a)+'</div>'+
     '<div class="cap muted" style="margin-top:4px">Записал времени: '+fmt(loggedBy(n))+' ч</div><div class="cap muted" style="margin-top:4px">В работе: '+a.filter(function(t){return t.status==='doing'}).length+' · на проверке: '+a.filter(function(t){return t.status==='review'}).length+' · блок: '+a.filter(function(t){return t.blocked}).length+'</div>'+
     '<span class="lbl" style="display:block;margin-top:12px">Открытые задачи</span><ul class="list">'+open.slice(0,10).map(function(t){return row(t,'<span class="sub num">'+fmt(num(t.plan))+' ч</span>')}).join('')+(open.length>10?'<li class="cap muted" style="padding:6px 8px">и ещё '+(open.length-10)+'</li>':'')+(open.length?'':'<li class="cap muted" style="padding:6px 8px">Открытых задач нет</li>')+'</ul></section>'});
   return h+'</div>';
@@ -722,7 +724,7 @@ function vEst(){
 /* ---------- цели ---------- */
 function vGoals(){
   var all=list();
-  function prog(cs){var a=all.filter(function(t){return cs.indexOf(t.comp)>=0});return '<div class="bar"><i style="width:'+pctH(a)+'%"></i></div><div class="cap muted num">'+a.length+' задач · готово '+pctH(a)+'%</div>'}
+  function prog(cs){var a=all.filter(function(t){return cs.indexOf(t.comp)>=0});return '<div class="bar"><i style="width:'+pctH(a)+'%"></i></div><div class="cap muted num">'+a.length+' задач · готово '+progressText(a)+'</div>'}
   var h='<div class="grid g2"><section class="paper"><span class="lbl">Цель проекта</span><p style="margin-top:6px">Разработать и апробировать образовательную игру, направленную на развитие у участников программы навыков самостоятельного поиска, оценки и выбора источников финансирования научных исследований.</p><p class="cap" style="margin-top:8px;color:var(--ink-2)">Ожидаемый эффект: к завершению потока 2027 года не менее 50% финальных проектов участников содержат обоснованную стратегию финансирования научной деятельности.</p></section>'+
   '<section class="paper"><span class="lbl">После игры участники</span><ul><li>осознают риски зависимости от одного источника финансирования;</li><li>узнают о разных источниках финансирования, условиях их получения и обязательствах перед партнёрами;</li><li>знакомятся с реальными практиками финансирования и коммерциализации науки в разных странах;</li><li>учатся выбирать и сочетать финансовые инструменты, сохраняя возможности для фундаментальной науки;</li><li>анализируют последствия своих решений и определяют, что применить в работе.</li></ul></section></div>';
   h+='<section class="panel" style="margin-top:14px"><h2>Целевые показатели</h2><div class="tw" style="border:0"><table class="tbl2" style="min-width:560px"><thead><tr><th>Показатель</th><th>Цель</th><th>Как измеряем</th></tr></thead><tbody><tr><td>Финальные проекты с обоснованной стратегией финансирования</td><td>≥ 50%</td><td style="font-family:var(--f-ui);white-space:normal">Экспертная оценка по единой рубрике</td></tr><tr><td>Участники, завершившие миссию</td><td>≥ 90%</td><td style="font-family:var(--f-ui);white-space:normal">Аналитика прохождения</td></tr><tr><td>Участники, считающие, что смогут применить опыт</td><td>≥ 80%</td><td style="font-family:var(--f-ui);white-space:normal">Анкетирование после игры</td></tr></tbody></table></div></section>';
@@ -735,7 +737,7 @@ function vGoals(){
 function openModal(id,defs){
   if(!id&&!requireEdit())return;
   curModal=id||null;
-  var isNew=!id,base={id:'',code:'',name:'',result:'',owner:me&&OWNERS.indexOf(me)>=0?me:'Не назначен',comp:'c_proj',ms:'k1',stage:1,plan:0,fact:0,status:'plan',due:'',note:'',blocked:false,blockNote:'',prio:''};
+  var isNew=!id,base={id:'',code:'',name:'',result:'',owner:me&&OWNERS.indexOf(me)>=0?me:'Не назначен',comp:'c_proj',ms:'k1',stage:1,plan:1,fact:0,status:'plan',due:'',note:'',blocked:false,blockNote:'',prio:''};
   var t=isNew?Object.assign(base,defs||{}):tasks[id];if(!t)return;
   var o=function(arr,val,vf,lf){return arr.map(function(x){return '<option value="'+esc(vf(x))+'"'+(String(vf(x))===String(val)?' selected':'')+'>'+esc(lf(x))+'</option>'}).join('')};
   var stg=Object.keys(STAGES).map(Number).sort(function(a,b){return a-b});
@@ -766,7 +768,7 @@ function openModal(id,defs){
   $('#mSave').onclick=function(){
     if(!requireEdit())return;
     var linkedStories=Array.from(document.querySelectorAll('#mStories input:checked')).map(function(i){return i.value});
-    var n={name:$('#mName').value.trim(),result:$('#mRes').value.trim(),owner:$('#mOwner').value,status:$('#mStatus').value,ms:$('#mMs').value,stage:num($('#mStage').value),plan:num($('#mPlan').value),fact:num($('#mFact').value),comp:$('#mComp').value,prio:$('#mPrio').value,co:Array.prototype.slice.call(document.querySelectorAll('#mCo input:checked')).map(function(i){return i.value}).filter(function(n){return n!==$('#mOwner').value}),due:$('#mDue').value,blocked:$('#mBl').checked,blockNote:$('#mBlN').value.trim(),note:$('#mNote').value.trim()};
+    var n={name:$('#mName').value.trim(),result:$('#mRes').value.trim(),owner:$('#mOwner').value,status:$('#mStatus').value,ms:$('#mMs').value,stage:num($('#mStage').value),plan:$('#mPlan').value===''?1:num($('#mPlan').value),fact:num($('#mFact').value),comp:$('#mComp').value,prio:$('#mPrio').value,co:Array.prototype.slice.call(document.querySelectorAll('#mCo input:checked')).map(function(i){return i.value}).filter(function(n){return n!==$('#mOwner').value}),due:$('#mDue').value,blocked:$('#mBl').checked,blockNote:$('#mBlN').value.trim(),note:$('#mNote').value.trim()};
     if(!n.name){$('#mName').focus();return}
     if(isNew){
       var max=list().reduce(function(m,x){return Math.max(m,x.order||0)},0),nid='n'+Date.now().toString(36);
@@ -787,14 +789,14 @@ function vStories(){
   var first=S.filter(function(x){return x.delivery==='first'}),later=S.filter(function(x){return x.delivery!=='first'});
   var h='<div class="note">История описывает, что получает человек. '+(canEdit()?'Тяните задачу за ⠿, чтобы перенести её в другую историю. Перенос убирает связь с исходной историей, остальные связи остаются. В блоке «Без истории» снимаются все связи. На телефоне откройте задачу и выберите истории.':'Откройте историю или задачу, чтобы посмотреть подробности.')+'</div>';
   h+='<div class="hero"><div class="kpi"><span class="lbl">Историй всего</span><div class="v">'+S.length+'</div><div class="cap">'+first.length+' в первой поставке, '+later.length+' позже</div></div>'+
-   '<div class="kpi hot"><span class="lbl">Сейчас, ч</span><div class="v">'+fmt(sum(ts(first),'plan'))+'</div><div class="cap">'+ts(first).length+' работ, готово '+pctH(ts(first))+'%</div></div>'+
+   '<div class="kpi hot"><span class="lbl">Сейчас, ч</span><div class="v">'+fmt(sum(ts(first),'plan'))+'</div><div class="cap">'+ts(first).length+' работ, готово '+progressText(ts(first))+'</div></div>'+
    '<div class="kpi"><span class="lbl">Следующая версия, ч</span><div class="v">'+fmt(sum(ts(later).filter(function(t){return !ts(first).some(function(f){return f.id===t.id})}),'plan'))+'</div><div class="cap">после защиты 17.12</div></div>'+
    '<div class="kpi"><span class="lbl">Работ без истории</span><div class="v">'+orphan.length+'</div><div class="cap">'+(orphan.length?'нужна привязка':'всё связано')+'</div></div></div>';
   h+='<div class="toolbar"><span class="tools-spacer"></span><button class="btn main" data-newstory="1">+ Новая история</button></div>';
   function card(x){var a=all.filter(function(t){return (x.tasks||[]).indexOf(t.id)>=0}),m=msOf(x.ms),w=String(x.want||'');w=w.charAt(0).toUpperCase()+w.slice(1);
     return '<section class="panel scard story-drop" data-story-drop="'+esc(x.id)+'"><div class="sc-top"><span class="lbl">'+esc(x.code)+' · '+esc(m?m[1]:'')+'</span><span class="tag '+(x.delivery==='first'?'pr-S':'pr-C')+'">'+(x.delivery==='first'?'Сейчас':'Следующая версия')+'</span></div>'+
      '<h3 class="sc-t"><button class="nmlink" data-sview="'+esc(x.id)+'" aria-label="Открыть историю '+esc(x.code)+'">'+esc(w)+'</button></h3><div class="cap muted">'+esc(x.role)+'</div>'+
-     '<div class="bar"><i style="width:'+pctH(a)+'%"></i></div><div class="cap muted num">'+a.length+' работ · '+fmt(sum(a,'plan'))+' ч · готово '+pctH(a)+'%</div><div class="story-tasks">'+a.map(function(t){return storyTask(t,x.id)}).join('')+(a.length?'':'<p class="cap muted">'+(canEdit()?'Перетащите задачу сюда':'Задач пока нет')+'</p>')+'</div></section>'}
+     '<div class="bar"><i style="width:'+pctH(a)+'%"></i></div><div class="cap muted num">'+a.length+' работ · '+fmt(sum(a,'plan'))+' ч · готово '+progressText(a)+'</div><div class="story-tasks">'+a.map(function(t){return storyTask(t,x.id)}).join('')+(a.length?'':'<p class="cap muted">'+(canEdit()?'Перетащите задачу сюда':'Задач пока нет')+'</p>')+'</div></section>'}
   [['Сейчас: первая поставка до защиты 17 декабря',first],['Следующая версия',later]].forEach(function(g){
     h+='<h2 class="gt">'+g[0]+' <span class="muted num">'+g[1].length+'</span></h2><div class="grid g3">'+g[1].map(card).join('')+(g[1].length?'':'<div class="empty">Историй нет</div>')+'</div>'});
   h+='<h2 class="gt">Без истории <span class="muted num">'+orphan.length+'</span></h2><section class="panel story-drop" data-story-drop=""><div class="cap muted">'+(canEdit()?'Перетащите сюда задачу, чтобы убрать её из всех историй.':'Задачи, пока не связанные с историями.')+'</div><div class="orphan-tasks">'+orphan.map(function(t){return storyTask(t,'')}).join('')+'</div></section>';
@@ -810,7 +812,7 @@ function openStoryView(id){
   '<h2 class="sv-s">Как <b>'+esc(x.role)+'</b>, хочу <b>'+esc(x.want)+'</b>, чтобы '+esc(x.why)+'.</h2>'+
   pr('Контрольная точка',esc(m?m[1]+'. '+m[2]+' · '+m[4]:'не указана'))+
   pr('Поставка','<select data-fst="'+esc(x.id)+'" aria-label="Поставка"><option value="first"'+(x.delivery==='first'?' selected':'')+'>Сейчас: первая поставка</option><option value="later"'+(x.delivery!=='first'?' selected':'')+'>Следующая версия</option></select>')+
-  pr('Прогресс','<div class="bar" style="margin:6px 0 2px"><i style="width:'+pctH(a)+'%"></i></div><span class="cap muted num">'+a.length+' работ · план '+fmt(sum(a,'plan'))+' ч · факт '+fmt(sum(a,'fact'))+' ч · готово '+pctH(a)+'%</span>')+
+  pr('Прогресс','<div class="bar" style="margin:6px 0 2px"><i style="width:'+pctH(a)+'%"></i></div><span class="cap muted num">'+a.length+' работ · план '+fmt(sum(a,'plan'))+' ч · факт '+fmt(sum(a,'fact'))+' ч · готово '+progressText(a)+'</span>')+
   '<div class="sec"><span class="lbl">Критерий приёмки</span><p style="margin:6px 0 0">'+esc(x.accept||'не записан')+'</p></div>'+
   '<div class="sec"><span class="lbl">Источник</span><p style="margin:6px 0 0" class="cap">'+esc(x.source||'не указан')+'</p></div>'+
   '<div class="sec"><span class="lbl">Работы для этой истории</span><div class="tw" style="margin-top:6px"><table style="min-width:520px"><tbody>'+(rows||'<tr><td class="empty">Работ нет: привяжите их в редактировании</td></tr>')+'</tbody></table></div></div>'+
