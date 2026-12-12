@@ -1,4 +1,23 @@
 @font-face {
+  font-family: Jost;
+  src: url(/fonts/Jost-Variable.ttf);
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: Jost;
+  src: url(/fonts/Jost-Italic-Variable.ttf);
+  font-weight: 400 700;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Golos Text';
+  src: url(/fonts/GolosText-Variable.ttf);
+  font-weight: 400 900;
+  font-display: swap;
+}
+@font-face {
   font-family: Golos;
   src: url(/fonts/GolosText-Variable.ttf);
   font-weight: 100 900;
@@ -14,12 +33,30 @@
   --card: #fffefaed;
   --warn: #99431f;
   --radius: 15px;
-  --lab: url(/img/gas-v3/lab.webp);
-  --team: url(/img/gas-v3/team.webp);
-  --plate: url(/img/gas-v3/sketch.webp);
-  --font: Golos, Arial, sans-serif;
+  --lab: url(/resources/illustrations/gas/lab.jpeg);
+  --team: url(/resources/illustrations/gas/team.jpeg);
+  --plate: url(/resources/illustrations/gas/sketch.webp);
+  --font: 'Golos Text', Golos, Arial, sans-serif;
+  --font-acc: Jost, 'Golos Text', Futura, 'Century Gothic', sans-serif; /* заголовки, метки, числа, как в первой версии */
 }
 :root {
-  --factory: url(/img/gas-v3/factory.webp);
-  --desk: url(/img/gas-v3/desk.webp);
+  --factory: url(/resources/illustrations/gas/factory.jpeg);
+  --desk: url(/resources/illustrations/gas/desk.jpeg);
+}
+
+h1,
+h2,
+h3,
+header strong,
+.tag,
+.eyebrow,
+.num,
+.progress {
+  font-family: var(--font-acc);
+}
+:root {
+  --closed: url(/resources/illustrations/gas/closed.jpeg);
+  --company: url(/resources/illustrations/gas/company.jpeg);
+  --klaus: url(/resources/illustrations/gas/klaus.jpeg);
+  --crisis: url(/resources/illustrations/gas/crisis.jpeg);
 }

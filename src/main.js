@@ -37,4 +37,8 @@ function show(route) {
   document.title = (document.querySelector('h1')?.textContent || 'Архитектура финансирования') + ' · Архитектура финансирования';
 }
 
-start(show);
+/* Кейс «Инсулин» закрыт для прохождения. Чтобы открыть его снова, поставьте false. */
+const INSULIN_LOCKED = true;
+if (INSULIN_LOCKED) {
+  app.innerHTML = '<main style="max-width:560px;margin:15vh auto;padding:0 24px;font:16px/1.55 \'Golos Text\',system-ui,sans-serif"><h1 style="font:500 34px/1.1 Jost,sans-serif">Кейс «Инсулин» закрыт</h1><p>Сейчас открыт кейс «Особо чистый газ».</p><p><a href="./">Перейти к карте мира</a></p></main>';
+} else start(show);

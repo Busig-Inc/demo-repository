@@ -87,7 +87,7 @@ function draw(rows){
     return `<tr><td>${esc(p.name)}<br><small>${esc(p.group)}</small></td><td><span class="tag ${f.level==='Тупик'?'dead':''}">${esc(f.level)}</span><br><small>${esc(f.ending)}</small></td>
     <td class="lamp">${Object.keys(NAMES).map(k=>`<span title="${NAMES[k]}">${lamp(f.scores[k]||0)}</span>`).join('<br>')}</td>
     <td>${(f.decisions||[]).map((d,i)=>`<div><b>${i+1}.</b> ${esc(d)||'нет ответа'}</div>`).join('')}</td>
-    <td>${rf.prices||rf.weak||rf.second||rf.keep?`<details><summary>Ответы</summary><h3>Две цены</h3>${esc(rf.prices)}<h3>Уязвимость</h3>${esc(rf.weak)}<h3>Второй источник</h3>${esc(rf.second)}<h3>Что оставите себе</h3>${esc(rf.keep)}</details>`:'<small>нет</small>'}</td></tr>`}).join('');
+    <td>${rf.prices||rf.weak||rf.second||rf.keep?`<details><summary>Ответы</summary><h3>Что сделали бы иначе</h3>${esc(rf.prices)}<h3>Самое слабое место</h3>${esc(rf.weak)}<h3>Второй источник</h3>${esc(rf.second)}<h3>Что попробуют на работе</h3>${esc(rf.keep)}</details>`:'<small>нет</small>'}</td></tr>`}).join('');
   $('#out').innerHTML=`<h2>Итоги группы: ${players.length} чел.</h2>
   <div class="grid"><div><h3>Уровни</h3>${bars(lv,{},players.length)}</div>
   <div><h3>Источники денег</h3>${bars(count(fin,r=>r.raw.funds||[]),FUNDS,players.length)}</div>

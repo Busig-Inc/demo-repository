@@ -5,6 +5,10 @@ import { talkDone, declined, rushed, TALK } from '../gas-v3/prologue.js'
 import { verdict, LEVELS } from '../gas-v3/verdict.js'
 import { MEET, lead } from '../gas-v3/scenes.js'
 import { visits } from '../gas-v3/model.js'
+import { CASE } from '../gas-v3/real.js'
+import { PLACES, PEOPLE, WORDS } from '../gas-v3/world.js'
+import { CASES } from '../gas-v3/atlas.js'
+import { QUESTIONS } from '../gas-v3/reflection.js'
 
 const state = (patch) => ({ ...initial(), page: 8, ...patch })
 
@@ -78,4 +82,56 @@ describe('встречи и подводки', () => {
   it('у экранов первого и второго актов есть подводка', () => {
     ;[1, 2, 3, 4, 5, 6].forEach((p) => expect(lead({ talk: [] }, p)).toBeTruthy())
   })
+})
+
+describe('как было на самом деле', () => {
+  it('восемь карточек, у каждой событие из интервью и пояснение', () => {
+    expect(CASE).toHaveLength(8)
+    CASE.forEach((c) => {
+      expect(c.fact).toBeTruthy()
+      expect(c.what).toBeTruthy()
+    })
+  })
+  it('идентификаторы вопросов рефлексии не менялись', () => {
+    expect(QUESTIONS.map((q) => q[0])).toEqual(['prices', 'weak', 'second', 'keep'])
+  })
+})
+
+describe('мир игры', () => {
+  it('8 мест, 8 людей, 12 слов', () => {
+    expect(PLACES).toHaveLength(8)
+    expect(PEOPLE).toHaveLength(8)
+    expect(WORDS).toHaveLength(12)
+  })
+  it('у каждого места есть человек из списка и картинка', () => {
+    PLACES.forEach((p) => {
+      expect(p.img).toBeTruthy()
+      p.who.forEach((id) => expect(PEOPLE.map((x) => x.id)).toContain(id))
+    })
+  })
+})
+
+describe('карта мира кейсов', () => {
+  it('открыт только «Особо чистый газ», «Инсулин» закрыт', () => {
+    expect(CASES.filter((c) => c.st === 'active').map((c) => c.id)).toEqual(['gas'])
+    expect(CASES.find((c) => c.id === 'insulin').st).toBe('locked')
+  })
+  it('у каждой точки есть страна и мелкая подпись', () => {
+    CASES.forEach((c) => {
+      expect(c.country).toBeTruthy()
+      expect(c.sub).toBeTruthy()
+    })
+  })
+})
+
+it('единственный источник ограничивает оценку стратегии', () => {
+  const s = state({ funds: ['inv'], amount: {inv:6000}, crisis:['price'] })
+  const v = verdict(model(s),s)
+  expect(v.items.find(i=>i.id==='divers').text).toContain('100%')
+  expect(v.level).toBe(LEVELS.weak)
+})
+it('Павел помогает подготовить грант при 30% времени на науку', () => {
+  const s = state({funds:['loan'], amount:{loan:6000}, work:7, visits:[]})
+  expect(model(s).rescue).toBe(false)
+  expect(model({...s,visits:['pavel']}).rescue).toBe(true)
 })

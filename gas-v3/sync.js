@@ -3,7 +3,7 @@ import { CONFIG } from './config.js'
 import { getPlayer } from './entry.js'
 
 const BOX = 'afg.outbox'
-const VERSION = '0.4'
+const VERSION = '0.5'
 
 /** Собирает один пакет результата. kind: 'final' после кризиса, 'reflection' после ответов. */
 export function packet(kind, { s, v, decisions, reflection }) {

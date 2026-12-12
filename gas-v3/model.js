@@ -138,8 +138,16 @@ export const terms = {
 }
 export const grants = {
   ru: ['Российский фонд', 8000, 'Собственная тема'],
-  applied: ['Прикладной грант', 16000, 'Софинансирование 1 000 $'],
-  world: ['Международная программа', 12800, 'Тема по приоритетам фонда'],
+  applied: [
+    'Прикладной грант',
+    16000,
+    'Софинансирование 1 000 $ и 20% времени группы на внедрение',
+  ],
+  world: [
+    'Международная программа',
+    12800,
+    'Приоритеты фонда и 10% времени группы на координацию',
+  ],
 }
 export const plans = {
   patent: [
@@ -152,32 +160,32 @@ export const plans = {
     3000,
     'Открывает переговоры о совместном предприятии.',
   ],
-  secret: ['Секрет производства', 0, 'Доступ к режимам только у команды.'],
+  secret: ['Секрет производства', 200, 'Доступ к режимам только у команды.'],
   talk: [
     'Статья и конференция',
     700,
     'Результаты станут известны потенциальным партнёрам.',
   ],
   buyers: [
-    'Поиск покупателей',
+    'Поиск новых партнёров',
     1000,
     'Адресная книга для выхода на новый рынок.',
   ],
   next: [
     'Следующий грант',
-    0,
+    300,
     'При 40% времени на науку фонд рассмотрит заявку.',
   ],
   reserve: [
     'Финансовый резерв',
-    0,
+    100,
     'Четыре квартала откладываем по 500 $ из доплат.',
   ],
 }
 export const growth = {
   major: [
     'Совместное предприятие · 51%',
-    'Клаус вкладывает 1 млн €. Лаборатория сохраняет большинство.',
+    'Клаус вкладывает 1 млн €. Лаборатория решает, когда остановить производство.',
   ],
   minor: [
     'Совместное предприятие · 49%',
@@ -185,11 +193,11 @@ export const growth = {
   ],
   license: [
     'Лицензия',
-    'Взнос 8 000 $ и 10% продаж партнёра. Права остаются у вас.',
+    'Взнос 8 000 $ и 10% продаж партнёра. Права остаются у вас. Закрываются свой рынок, остановка и продажа доли.',
   ],
   transfer: [
     'Продажа прав',
-    '30 000 $ один раз. Исключительное право переходит покупателю. Отчислений нет.',
+    '30 000 $ один раз. Исключительное право получает партнёр. Отчислений нет.',
   ],
   self: [
     'Своя вторая секция',
@@ -242,13 +250,18 @@ export function model(s) {
   const exclusive = (inv && !t('free')) || (ind && !t('open'))
   const shared = inv && !t('rights')
   const share = inv
-    ? ((t('half') ? 50 : 35) - (s.amount.inv > 6000 ? (s.talk?.[1] === 1 ? 15 : 10) : 0)) / 100
+    ? ((t('half') ? 50 : 35) -
+        (s.amount.inv > 6000 ? (s.talk?.[1] === 1 ? 15 : 10) : 0)) /
+      100
     : 1
   const volume = inv && !t('four') ? 6 : 4
   const orderTime = has('orders') ? (s.orders === 'big' ? 3 : 2) : 0
   const need = pure ? 0 : volume + orderTime
   const capacity = pure ? 0 : s.work + (s.hire ? 2 : 0)
-  const science = pure ? 100 : 100 - s.work * 10
+  const grantTime = has('grant')
+    ? { ru: 0, applied: 20, world: 10 }[s.grant]
+    : 0
+  const science = pure ? 100 : 100 - s.work * 10 - grantTime
   const output = Math.min(volume, capacity)
   const orders = has('orders') ? (s.orders === 'big' ? 1700 : 1300) : 0
   const orderNet =
@@ -314,7 +327,8 @@ export function model(s) {
     scale + ({ license: 8000, transfer: 30000, self: -10000 }[g] || 0)
   const spending = (a('market') ? 2000 : 0) + (a('research') ? 4000 : 0)
   const closed = a('sell') || a('stop')
-  const rescue = science >= 30
+  const rescue =
+    science >= 40 || (science >= 30 && (did('pavel') || did('early')))
   const upfront =
     (a('sell') ? 15000 : 0) + (a('help') && !rescue ? 6000 : 0) - spending
   const run = production && !closed
@@ -355,7 +369,7 @@ export function model(s) {
       : a('sell')
         ? 'Выход из бизнеса'
         : transfer
-          ? 'Технология у покупателя'
+          ? 'Технология у партнёра'
           : license
             ? 'Лаборатория на роялти'
             : !run
@@ -434,7 +448,11 @@ export function locks(s, group, key) {
       2,
       'Заём и инвестор занимают одно место в смете',
     )
-    block(key === 'inv' && s.talk?.[0] === 2, 1, 'Вы не поддержали разговор с Аркадием')
+    block(
+      key === 'inv' && s.talk?.[0] === 2,
+      1,
+      'Вы не поддержали разговор с Аркадием',
+    )
     block(s.funds.length >= 2, 2, 'Оба места заняты')
     block(
       s.funds.includes('science') || (key === 'science' && s.funds.length),
@@ -487,6 +505,11 @@ export function locks(s, group, key) {
       7,
       'Бездействие выбирают отдельно',
     )
+    block(
+      key === 'stop' && s.growth === 'minor',
+      6,
+      'При доле 49% партнёр отклонил остановку',
+    )
     const exit = ['stop', 'sell'].includes(key)
     if (exit || ['market', 'price'].includes(key)) {
       block(!m.production, m.pure ? 2 : 6, 'Нет своего производства')
@@ -503,7 +526,7 @@ export function locks(s, group, key) {
     }
     if (key === 'research') {
       block(m.science < 40, 4, 'Нужно 40% времени на науку')
-      block(m.transfer, 6, 'Права переданы покупателю')
+      block(m.transfer, 6, 'Права переданы партнёру')
       lack(4000, m.cash - m.spending, 6)
     }
   }

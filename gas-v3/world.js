@@ -1,0 +1,466 @@
+import { resourceRoot } from './resources.js'
+import { visits, costs } from './model.js'
+
+const IMG = resourceRoot + 'illustrations/gas/'
+/** Картинка карты. Чтобы заменить её, положите файл в public/resources/illustrations/gas/, поправьте имя и размеры в пикселях,
+ *  затем подвиньте x и y пинов в PLACES (проценты от картинки). Остальное подстроится само. */
+export const MAP = { file: 'building.webp', w: 1672, h: 941 }
+
+/** Места. x и y: положение пина на карте в процентах от картинки. */
+export const PLACES = [
+  {
+    id: 'lab',
+    n: 1,
+    x: 9.7,
+    y: 81.0,
+    name: 'Лаборатория',
+    img: 'place-lab.jpeg',
+    who: ['pavel'],
+    what: 'Здесь работает ваша группа и стоит первая установка. Время на ней делится между опытами и заказами.',
+    do: 'Распределение времени группы между опытами и заказами. Здесь вы решаете, сколько оставить науке.',
+  },
+  {
+    id: 'shop',
+    n: 2,
+    x: 51.1,
+    y: 81.0,
+    name: 'Цех',
+    img: 'place-shop.jpeg',
+    who: ['lena'],
+    what: 'Пустое помещение с одним столом. Если вы найдёте деньги, здесь встанет вторая установка.',
+    do: 'Встреча с Леной: как обслуживать вторую установку и сколько это стоит.',
+  },
+  {
+    id: 'admin',
+    n: 3,
+    x: 9.7,
+    y: 59.2,
+    name: 'Администрация института',
+    img: 'place-admin.jpeg',
+    who: ['prorector'],
+    what: 'Здесь решают, что подписывать и от чьего имени. Лаборатория не юридическое лицо, договоры подписывает институт.',
+    do: 'Встреча с проректором: кто подписывает договор и чьи права на технологию.',
+  },
+  {
+    id: 'fund',
+    n: 4,
+    x: 51.1,
+    y: 59.2,
+    name: 'Научный фонд',
+    img: 'place-fund.jpeg',
+    who: ['fund'],
+    what: 'Здесь принимают заявки на гранты. Решение по заявке занимает квартал, деньги приходят частями.',
+    do: 'Подать заявку заранее, чтобы решение пришло на квартал раньше.',
+  },
+  {
+    id: 'expo',
+    n: 5,
+    x: 9.7,
+    y: 35.8,
+    name: 'Выставка',
+    img: 'place-expo.jpeg',
+    who: ['buyer'],
+    what: 'Отраслевая выставка: стенды заводов, у каждого человек с визитками. Хорошее место, чтобы найти покупателей.',
+    do: 'Найти покупателей и, возможно, промышленного партнёра.',
+  },
+  {
+    id: 'arkady',
+    n: 6,
+    x: 51.1,
+    y: 35.8,
+    name: 'Завод Аркадия',
+    img: 'place-arkady.jpeg',
+    who: ['arkady'],
+    what: 'Завод, который уже полтора года покупает ваш газ. Окно кабинета выходит на двор со складом баллонов.',
+    do: 'Договор с Аркадием, если вы решите брать у него деньги на установку.',
+  },
+  {
+    id: 'patent',
+    n: 7,
+    x: 9.7,
+    y: 11.9,
+    name: 'Патентная контора',
+    img: 'place-patent.jpeg',
+    who: ['lawyer'],
+    what: 'Контора в городе. Поверенный объясняет, что можно защитить патентом, а что лучше держать в секрете.',
+    do: 'Встреча с поверенным: подготовить международную заявку дешевле на 400 $.',
+  },
+  {
+    id: 'analysis',
+    n: 8,
+    x: 51.1,
+    y: 11.9,
+    name: 'Независимая лаборатория',
+    img: 'place-analysis.jpeg',
+    who: ['lab'],
+    what: 'Здесь проверят чистоту вашего газа и выдадут документ. Без такого документа технологию по лицензии не передать.',
+    do: 'Сдать баллон на анализ и получить протокол чистоты.',
+  },
+]
+
+export const PEOPLE = [
+  {
+    id: 'arkady',
+    photo: 'arkady.jpeg',
+    name: 'Аркадий',
+    role: 'Директор завода, покупатель газа',
+    place: 'Завод Аркадия',
+    bio: 'Полтора года покупает у вас газ и хочет брать больше. Решает быстро и говорит прямо.',
+    topic: 'Деньги на вторую установку и условия поставок.',
+  },
+  {
+    id: 'lena',
+    photo: 'lena.jpeg',
+    name: 'Лена',
+    role: 'Инженер при установке',
+    place: 'Цех',
+    bio: 'Обслуживает установку и знает, сколько стоит держать её в работе. Сверхурочные пока никто не оплачивает.',
+    topic: 'Как обслуживать вторую установку и во что это обойдётся.',
+  },
+  {
+    id: 'pavel',
+    photo: 'pavel.jpeg',
+    name: 'Павел',
+    role: 'Аспирант',
+    place: 'Лаборатория',
+    bio: 'Его опыты идут на той же установке, что и заказы. Ему нужно закончить серию до защиты.',
+    topic: 'Сколько времени установки нужно науке.',
+  },
+  {
+    id: 'prorector',
+    photo: 'prorector.jpeg',
+    name: 'Проректор',
+    role: 'Представитель института',
+    place: 'Администрация института',
+    bio: 'Лаборатория не юридическое лицо, поэтому договоры подписывает институт. Права на технологию числятся за ним.',
+    topic: 'Кто подписывает договор и кому принадлежат права.',
+  },
+  {
+    id: 'lawyer',
+    photo: 'lawyer.jpeg',
+    name: 'Патентный поверенный',
+    role: 'Юрист по патентам',
+    place: 'Патентная контора',
+    bio: 'Оформляет заявки и объясняет, что защитить патентом, а что лучше оставить секретом.',
+    topic: 'Международная заявка и защита технологии.',
+  },
+  {
+    id: 'fund',
+    photo: 'fund.jpeg',
+    name: 'Сотрудник фонда',
+    role: 'Эксперт по заявкам',
+    place: 'Научный фонд',
+    bio: 'Читает заявки на гранты. Смотрит на публикации группы и на то, как вы отчитывались раньше.',
+    topic: 'Как подать заявку и что потребуется в отчётах.',
+  },
+  {
+    id: 'buyer',
+    photo: 'buyer.jpeg',
+    name: 'Представитель завода',
+    role: 'Закупщик на выставке',
+    place: 'Выставка',
+    bio: 'Ищет поставщика особо чистого газа и спрашивает про объёмы и сроки.',
+    topic: 'Кто ещё готов покупать ваш газ и в каких объёмах.',
+  },
+  {
+    id: 'lab',
+    photo: 'lab.jpeg',
+    name: 'Лаборант',
+    role: 'Независимая лаборатория',
+    place: 'Независимая лаборатория',
+    bio: 'Проверяет чистоту газа и выдаёт документ. Работает по очереди, анализ платный.',
+    topic: 'Протокол чистоты: без него технологию по лицензии не передать.',
+  },
+]
+
+export const WORDS = [
+  ['Транш', 'Часть денег по договору, которую платят по этапам, а не сразу.'],
+  [
+    'Софинансирование',
+    'Часть расходов вы оплачиваете сами, остальное платит фонд.',
+  ],
+  ['Эксклюзивность', 'Пока идёт договор, вы продаёте только этому покупателю.'],
+  [
+    'Лицензия',
+    'Вы разрешаете другому использовать технологию, а права остаются у вас. Взамен он платит взнос и процент с продаж.',
+  ],
+  [
+    'Отчуждение прав',
+    'Вы продаёте права на технологию навсегда, одной суммой.',
+  ],
+  [
+    'Патент',
+    'Государство охраняет изобретение до двадцати лет. Взамен нужно раскрыть, как оно устроено.',
+  ],
+  [
+    'Секрет производства',
+    'Вы никому не раскрываете способ. Защита работает, пока тайна не вскрыта.',
+  ],
+  ['Роялти', 'Процент с каждой продажи, который получает владелец технологии.'],
+  [
+    'Кассовый разрыв',
+    'Когда на счёте не хватает денег на очередной платёж, хотя в целом дела идут неплохо.',
+  ],
+  [
+    'Диверсификация',
+    'Деньги приходят из нескольких мест, и отказ одного источника не останавливает работу.',
+  ],
+  ['Резерв', 'Деньги про запас на случай задержек и неожиданных расходов.'],
+  [
+    'Протокол чистоты',
+    'Документ от независимой лаборатории: какой чистоты газ. Нужен, чтобы продавать права и давать лицензию.',
+  ],
+]
+
+const SOURCES = [
+  [
+    'Частный инвестор',
+    'Быстро: деньги приходят в первом квартале.',
+    'Доля прибыли, часть прав и продажи через него.',
+    'Нужно вовремя делать поставки.',
+  ],
+  [
+    'Грант',
+    'Медленно: решение занимает квартал, деньги приходят частями.',
+    'Отчёты и публикации, права остаются у института.',
+    'Расходы идут раньше денег, нужны отчёты.',
+  ],
+  [
+    'Промышленный партнёр',
+    'Через два-три квартала, после проверки и запуска.',
+    'Приёмка партий, улучшения технологии могут отойти ему.',
+    'Два квартала без оплаты.',
+  ],
+  [
+    'Заём',
+    'Быстро, но с первого платежа нужно возвращать.',
+    'Возврат с процентами, права не меняются.',
+    'Платежи начинаются, когда продаж ещё нет.',
+  ],
+  [
+    'Заводские заказы',
+    'Постоянно, пока заказывают.',
+    'Заказчик получает приоритет на установку.',
+    'Нехватка времени на опыты.',
+  ],
+]
+
+export const ROLE = {
+  title: 'Вы заведуете лабораторией',
+  text: 'Группа из шести человек получила газ такой чистоты, что он подходит заводам, которые делают микросхемы. Институт даёт стены и зарплаты, а на развитие денег нет. Вам нужно решить, откуда взять деньги на вторую установку и чем за них заплатить.',
+  can: 'Вы можете встречаться с людьми, подавать заявки и договариваться об условиях.',
+  cannot:
+    'Вы не можете подписывать договоры от своего имени и тратить больше, чем у вас есть.',
+  goal: 'Цель: чтобы через два года лаборатория продолжала работать и вела науку.',
+}
+
+export const TABS = [
+  ['map', 'Карта'],
+  ['people', 'Люди'],
+  ['budget', 'Бюджет'],
+  ['words', 'Справка'],
+  ['role', 'Ваша роль'],
+]
+
+const esc = (t) =>
+  String(t).replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
+        c
+      ],
+  )
+const money = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' $'
+
+/** Портрет или запасной силуэт. */
+export const avatar = (p) =>
+  p.photo
+    ? `<span class="avatar"><img data-person="${p.id}" src="${resourceRoot}portraits/gas/${p.photo}" alt="${esc(p.name)}"></span>`
+    : `<svg class="avatar" viewBox="0 0 96 96" role="img" aria-label="Фото появится позже"><rect width="96" height="96" rx="14" fill="#d9d9d4"/><circle cx="48" cy="38" r="16" fill="#a9a9a3"/><path d="M16 90c2-20 16-30 32-30s30 10 32 30z" fill="#a9a9a3"/></svg>`
+
+const ws = {
+  tab: 'map',
+  place: null,
+  seen: new Set(),
+  view: { x: 0, y: 0, z: 1 },
+}
+const ZMAX = 4
+const clampView = (v) => {
+  v.z = Math.min(ZMAX, Math.max(1, v.z))
+  v.x = Math.min(0, Math.max(1 - v.z, v.x))
+  v.y = Math.min(0, Math.max(1 - v.z, v.y))
+  return v
+}
+/** Масштаб вокруг точки (cx, cy) в долях карты. */
+const zoomAt = (z2, cx, cy) => {
+  const v = ws.view
+  const z1 = v.z
+  const z = Math.min(ZMAX, Math.max(1, z2))
+  v.x = cx - ((cx - v.x) * z) / z1
+  v.y = cy - ((cy - v.y) * z) / z1
+  v.z = z
+  clampView(v)
+}
+const viewStyle = () =>
+  `transform:translate(${ws.view.x * 100}%,${ws.view.y * 100}%) scale(${ws.view.z});--z:${ws.view.z}`
+export const worldState = () => ws
+
+/** Обработка клика по кнопкам мира (data-w). Возвращает true, если клик был по миру: тогда нужно перерисовать. */
+export function worldClick(e) {
+  const b = e.target.closest('button[data-w]')
+  if (!b) return false
+  const [kind, id] = b.dataset.w.split(':')
+  if (kind === 'tab') ws.tab = id
+  else if (kind === 'place') {
+    ws.tab = 'map'
+    ws.place = id
+    ws.seen.add(id)
+    const place = PLACES.find((item) => item.id === id)
+    const z = 1.15
+    ws.view = { z, x: place.x < 50 ? 0 : 1 - z, y: (-(z - 1) * place.y) / 100 }
+  } else if (kind === 'close') {
+    ws.place = null
+  } else if (kind === 'zoom') {
+    if (id === 'reset') ws.view = { x: 0, y: 0, z: 1 }
+    else zoomAt(ws.view.z * (id === 'in' ? 1.5 : 1 / 1.5), 0.5, 0.5)
+  } else if (kind === 'person') {
+    ws.tab = 'people'
+  } else return false
+  return true
+}
+
+function mapTab() {
+  const p = PLACES.find((x) => x.id === ws.place)
+  const pins = PLACES.map(
+    (x) =>
+      `<button data-w="place:${x.id}" class="pin${x.id === ws.place ? ' on' : ''}${ws.seen.has(x.id) ? ' seen' : ''}" style="left:${x.x}%;top:${x.y}%" aria-label="${esc(x.name)}" aria-pressed="${x.id === ws.place}"><i>${x.n}</i><span>${esc(x.name)}</span></button>`,
+  ).join('')
+  // карточка места лежит поверх карты на противоположной от места стороне
+  const card = p
+    ? `<div class="wcard float ${p.x < 50 ? 'right' : 'left'}"><button data-w="close" class="wclose" aria-label="Закрыть">×</button><img src="${IMG}${p.img}" alt=""><div><h3>${esc(p.name)}</h3><p>${esc(p.what)}</p><p class="do"><b>В игре.</b> ${esc(p.do)}</p><div class="who">${p.who
+        .map((id) => PEOPLE.find((q) => q.id === id))
+        .map(
+          (q) =>
+            `<button data-w="person:${q.id}" class="link">${esc(q.name)}</button>`,
+        )
+        .join(' ')}</div></div></div>`
+    : ''
+  return `<div class="wmap"><div class="mapimg" style="aspect-ratio:${MAP.w} / ${MAP.h}"><div class="mapin" style="${viewStyle()}"><img src="${IMG}${MAP.file}" alt="Схема здания: четыре этажа, в каждом два отдела" draggable="false">${pins}</div><div class="zoom"><button data-w="zoom:in" aria-label="Приблизить">+</button><button data-w="zoom:out" aria-label="Отдалить">−</button><button data-w="zoom:reset" aria-label="Вся карта">⌂</button></div>${card}<span class="mhint">${p ? '' : 'Нажмите на отдел, чтобы узнать, что в нём происходит. '}Колесо мыши приближает, карту можно перетаскивать.</span></div></div>`
+}
+
+function peopleTab() {
+  return `<div class="people">${PEOPLE.map(
+    (p) =>
+      `<div class="person">${avatar(p)}<div><h3>${esc(p.name)}</h3><span class="role">${esc(p.role)}</span><p>${esc(p.bio)}</p><p class="meta"><b>Где найти:</b> ${esc(p.place)}<br><b>О чём разговор:</b> ${esc(p.topic)}</p></div></div>`,
+  ).join('')}</div>`
+}
+
+function budgetTab() {
+  const meetings = Object.keys(visits)
+    .map(
+      (k) =>
+        `<div class="row"><span>${esc(visits[k][0])}</span><strong>${visits[k][1]} дн. · ${visits[k][2] ? money(visits[k][2]) : 'без затрат'}</strong></div>`,
+    )
+    .join('')
+  const estimate = costs
+    .map(
+      ([n, v]) =>
+        `<div class="row"><span>${esc(n)}</span><strong>${money(v)}</strong></div>`,
+    )
+    .join('')
+  const total = costs.reduce((a, [, v]) => a + v, 0)
+  return `<div class="wgrid"><section class="panel"><h2>На подготовку: 1 500 $ и 10 дней</h2><p>На встречи уходят дни, на некоторые ещё и деньги. Успеть всё нельзя, поэтому стоит выбирать самые оптимальные варианты.</p>${meetings}</section>
+<section class="panel"><h2>Вторая установка: ${money(total)}</h2><p>Эти деньги нужно потратить на четыре статьи.</p>${estimate}</section>
+<section class="panel wide"><h2>Откуда можно взять деньги</h2><div class="sources">${SOURCES.map(
+    ([n, when, give, risk]) =>
+      `<div><h3>${esc(n)}</h3><p><b>Когда.</b> ${esc(when)}</p><p><b>Что потребует.</b> ${esc(give)}</p><p><b>Что ляжет на группу.</b> ${esc(risk)}</p></div>`,
+  ).join('')}</div></section></div>`
+}
+
+function wordsTab() {
+  return `<p class="count">Значения терминов из игры.</p><div class="words">${WORDS.map(([w, d]) => `<div class="row"><span>${esc(w)}</span><strong>${esc(d)}</strong></div>`).join('')}</div>`
+}
+
+function roleTab() {
+  return `<section class="panel role"><h2>${esc(ROLE.title)}</h2><p>${esc(ROLE.text)}</p><p>${esc(ROLE.can)}</p><p>${esc(ROLE.cannot)}</p><p><b>${esc(ROLE.goal)}</b></p></section>`
+}
+
+/** Содержимое мира целиком: вкладки и выбранная вкладка. */
+export const worldTabs = () =>
+  `<nav class="wtabs" role="tablist">${TABS.map(
+    ([id, n]) =>
+      `<button data-w="tab:${id}" role="tab" aria-selected="${ws.tab === id}" class="${ws.tab === id ? 'on' : ''}">${n}</button>`,
+  ).join('')}</nav>`
+export const worldBody = () =>
+  `<div class="world">${{ map: mapTab, people: peopleTab, budget: budgetTab, words: wordsTab, role: roleTab }[ws.tab]()}</div>`
+export const worldSeen = () => ws.seen.size
+export const worldTotal = PLACES.length
+export const worldHtml = () => worldTabs() + worldBody()
+
+// Приближение и сдвиг карты: колесо мыши и перетаскивание. Состояние хранится в ws.view и переживает перерисовку.
+if (typeof document !== 'undefined') {
+  let drag = null
+  let swallow = false
+  const apply = (box) => {
+    const el = box.querySelector('.mapin')
+    if (el) el.setAttribute('style', viewStyle())
+  }
+  document.addEventListener(
+    'wheel',
+    (e) => {
+      const box = e.target.closest?.('.mapimg')
+      if (!box) return
+      e.preventDefault()
+      const r = box.getBoundingClientRect()
+      zoomAt(
+        ws.view.z * Math.exp(-e.deltaY * 0.002),
+        (e.clientX - r.left) / r.width,
+        (e.clientY - r.top) / r.height,
+      )
+      apply(box)
+    },
+    { passive: false },
+  )
+  document.addEventListener('pointerdown', (e) => {
+    const box = e.target.closest?.('.mapimg')
+    if (!box || e.target.closest('.zoom') || e.button !== 0) return
+    drag = { box, x: e.clientX, y: e.clientY, moved: false }
+  })
+  document.addEventListener('pointermove', (e) => {
+    if (!drag) return
+    const dx = e.clientX - drag.x
+    const dy = e.clientY - drag.y
+    if (!drag.moved && Math.hypot(dx, dy) < 5) return
+    drag.moved = true
+    const r = drag.box.getBoundingClientRect()
+    ws.view.x += dx / r.width
+    ws.view.y += dy / r.height
+    clampView(ws.view)
+    drag.x = e.clientX
+    drag.y = e.clientY
+    drag.box.classList.add('moving')
+    apply(drag.box)
+  })
+  const end = () => {
+    if (!drag) return
+    if (drag.moved) {
+      swallow = true
+      setTimeout(() => (swallow = false), 0)
+    }
+    drag.box.classList.remove('moving')
+    drag = null
+  }
+  document.addEventListener('pointerup', end)
+  document.addEventListener('pointercancel', end)
+  // клик после перетаскивания не должен открывать место
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (swallow) {
+        e.stopPropagation()
+        e.preventDefault()
+      }
+    },
+    true,
+  )
+}

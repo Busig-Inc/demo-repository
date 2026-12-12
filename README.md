@@ -2,8 +2,8 @@
 
 | Версия | Путь после запуска Vite | Материалы |
 | --- | --- | --- |
-| **0.4.0 · Особо чистый газ** | `/` или `/gas-v3/` | [Описание и запуск](docs/gas-v3/PROJECT.md) · [План](docs/gas-v3/PLAN.md) · [Результаты](docs/gas-v3/RESULTS.md) |
-| 0.2.0 · Инсулин | `/insulin.html` | [Описание миссии](PRODUCT.md) |
+| **0.5.0 · Особо чистый газ** | `/` или `/gas-v3/` | [Описание и запуск](docs/gas-v3/PROJECT.md) · [План](docs/gas-v3/PLAN.md) · [Результаты](docs/gas-v3/RESULTS.md) |
+| 0.2.0 · Инсулин (закрыт) | `/insulin.html` | [Описание миссии](PRODUCT.md) |
 
 Запуск обеих версий из корня репозитория — `npm ci`, затем `npm run dev`. Корневой адрес открывает «Особо чистый газ».
 
@@ -70,8 +70,8 @@ docs/          архитектура, как добавить маршрут, �
 ## Как поправить текст или картинку
 
 - **Подпись кнопки или интерфейса:** `src/content/texts.data.js` (строки дизайн-пакета) или `src/content/texts.ru.js` (новые строки MVP).
-- **Реплики, окна, цифры сцен:** `src/content/missions/insulin.htmlmission.data.js`. Это тот же файл, что в дизайн-пакете.
-- **Тексты разбора, возможности, историческая справка:** `src/content/missions/insulin.htmlreview.js`.
+- **Реплики, окна, цифры сцен:** `src/content/missions/insulin/mission.data.js`. Это тот же файл, что в дизайн-пакете.
+- **Тексты разбора, возможности, историческая справка:** `src/content/missions/insulin/review.js`.
 - **Картинка:** положите файл с тем же именем в `public/img/…`. Код менять не нужно.
 
 Источники: сценарий и дизайн-пакет в `Busig-Inc/architecture-financing-game`, концепция в `Busig-Inc/knowledge-base/02_концепт`.

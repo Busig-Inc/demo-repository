@@ -29,7 +29,7 @@ const routes = [
   [
     'Грант и заказы',
     'visits:early next ask:0 ask:1 note close',
-    'funds:grant funds:orders next grant:world orders:small next hire next next next crisis:sell',
+    'funds:grant funds:orders next grant:world sheet:1 orders:small next hire next next next crisis:sell',
   ],
   [
     'Продажа прав',
@@ -39,7 +39,7 @@ const routes = [
 ]
 try {
   for (const [name, prep, route] of routes) {
-    const p = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+    const p = await browser.newPage({ viewport: { width: 1280, height: 800 } })
     const errors = []
     p.on('pageerror', (e) => errors.push(e.message))
     p.on('response', (r) => {
@@ -47,16 +47,36 @@ try {
     })
     p.setDefaultTimeout(4000)
     await p.addInitScript(() => {
-      localStorage.setItem('afg.player', JSON.stringify({ id: 'test', name: 'Тест', group: '', at: '' }))
+      localStorage.setItem(
+        'afg.player',
+        JSON.stringify({ id: 'test', name: 'Тест', group: '', at: '' }),
+      )
       localStorage.setItem('afg.onboarded', '1')
     })
     await p.goto(new URL('gas-v3/', base).href)
     const run = async (str) => {
       for (const a of str.split(' ')) {
+        if (a.startsWith('visits:')) {
+          const place = {
+            check: 'analysis',
+            uni: 'admin',
+            pavel: 'lab',
+            early: 'fund',
+            expo: 'expo',
+          }[a.split(':')[1]]
+          await p.locator('[data-w="place:' + place + '"]').click()
+        }
         await p
-          .locator('[data-a="' + a + '"]')
+          .locator('[data-a="' + a + '"]:visible')
           .first()
           .click()
+        if (a.startsWith('ask:')) await p.locator('[data-a=resume]').click()
+        if (a === 'next') {
+          const transition = p.locator(
+            'dialog[open] [data-a="page:5"],dialog[open] [data-a="page:7"]',
+          )
+          if (await transition.count()) await transition.click()
+        }
         assert.equal(
           await p.evaluate(
             () =>
@@ -70,17 +90,24 @@ try {
     }
     // вступление: разговор с Аркадием. Поспешное согласие даёт 4 дня на подготовку.
     const rushed = prep.startsWith('rush:yes')
-    await run(rushed ? 'talk:0 talk:1 talk:1 next' : 'talk:0 talk:0 talk:0 next')
+    await run('tin')
+    await run(
+      rushed ? 'talk:0 talk:1 talk:1 next' : 'talk:0 talk:0 talk:0 next',
+    )
     const rest = rushed ? prep.replace('rush:yes next ', '') : prep
     await run(rest + ' next line:2 line:0 line:1 line:3 ' + route)
     if (!route.endsWith('page:8')) await run('next')
-    await run('next detail:6 next page:12')
+    await run('next sheet:1 detail:6 close next')
     await p.reload()
-    await run('next')
     assert.equal(await p.innerText('h1'), 'Итоги лаборатории')
     await run('next')
     assert.equal(await p.innerText('h1'), 'Сравнение с историей')
-    await run('next restart reset')
+    await run(Array(8).fill('hp:1').join(' '))
+    assert.equal(await p.locator('textarea').count(), 4)
+    await run('refl:send')
+    await p.getByText('Напишите хотя бы один ответ.').waitFor()
+    await p.locator('textarea').first().fill('Проверить риски')
+    await run('next sheet:1 restart reset')
     assert.equal(await p.locator('h1').textContent(), 'Особочистый газ')
     assert.deepEqual(errors, [])
     await p.close()
