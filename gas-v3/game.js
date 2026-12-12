@@ -191,7 +191,7 @@ function dailyList() {
   const used = (s.rush ? 4 : 10) - m.days
   return (
     hero(
-      'На встречи уходят дни, на некоторые ещё и деньги. Нажмите на дело, чтобы поставить его в ежедневник. Снять его можно до начала встречи.',
+      'На встречи уходят дни, на некоторые ещё и деньги. Нажмите на встречу, чтобы поставить её в ежедневник. Снять её можно до начала встречи.',
       'team',
     ) +
     split(
@@ -214,7 +214,7 @@ function dailyList() {
                   'chip',
                 )
               })
-              .join('') || 'Выберите дела ниже'
+              .join('') || 'Выберите встречи ниже'
           }</div>`,
       ),
       panel('Кошелёк', row('Осталось', money(m.wallet))),
@@ -222,7 +222,7 @@ function dailyList() {
     grid(
       list(visits, (k, [name, d, c]) =>
         s.done.includes(k)
-          ? choice('task:' + k, name, 'Записано в книжку', true)
+          ? choice('task:' + k, name, 'Записано в Книжке', true)
           : option(
               'visits',
               k,
@@ -605,7 +605,7 @@ function actStatus(act) {
         row(
           'Права',
           act > 1 && m.transfer
-            ? 'Переданы партнёру'
+            ? 'Проданы партнёру'
             : m.shared
               ? 'Общие'
               : m.exclusive
@@ -646,7 +646,7 @@ function contracts() {
     s.funds
       .map(
         (k) =>
-          `<div class="grid n2">${contract(k)}${terms[k] ? '' : panel('Записная книжка', book())}</div>`,
+          `<div class="grid n2">${contract(k)}${terms[k] ? '' : panel('Книжка', book())}</div>`,
       )
       .join('')
   )
@@ -739,7 +739,7 @@ const receipts = {
   abroad: 'Комплект принят для международной подачи.',
   secret: 'Журналы режимов убраны в закрытый архив группы.',
   talk: 'Доклад готов. После выступления вас пригласили на переговоры.',
-  buyers: 'Два завода запросили образцы. Адреса внесены в книжку.',
+  buyers: 'Два завода запросили образцы. Адреса внесены в Книжку.',
   next: 'Заявка на продолжение опытов отправлена. Решения пока нет.',
   reserve: 'Бухгалтерия согласовала четыре перевода по 500 $.',
 }
@@ -789,7 +789,7 @@ function expand() {
   return (
     hero(
       m.known
-        ? 'Клаус звонит из Германии. «Мы готовы вложить капитал. Какую долю вы хотите оставить за собой?»'
+        ? 'Клаус звонит из-за границы. «Мы готовы вложить капитал. Какую долю вы хотите оставить за собой?»'
         : 'Директор открывает годовой отчёт. «Какой следующий шаг мы можем себе позволить?»',
       m.known ? 'klaus' : 'team',
     ) +
@@ -968,7 +968,7 @@ function epilogue() {
   const endingText = v.dead
     ? v.deadText
     : m.transfer
-      ? 'Покупатель получил исключительное право. Лаборатория распоряжается разовой выплатой.'
+      ? 'Покупатель получил исключительное право. Выплату получает институт, лаборатория тратит её по смете.'
       : m.license
         ? 'Лаборатория получает отчисления за продажи партнёра и продолжает исследования.'
         : s.crisis.includes('sell')
@@ -1098,7 +1098,7 @@ function results() {
       3,
       'Права и свобода',
       m.transfer
-        ? 'Переданы партнёру'
+        ? 'Проданы партнёру'
         : (m.shared ? 'Общие права' : 'Права института') +
           (m.exclusive ? ' · эксклюзивность' : ' · другие клиенты разрешены'),
     ],
@@ -1120,7 +1120,7 @@ function results() {
       cards.map(([step, n, d]) => choice('detail:' + step, n, d)).join(''),
       4,
     ) +
-    `<div class="chips">${btn('refl:file', 'Скачать результат', 'quiet')}${btn('restart', 'Пройти кейс заново', 'quiet')}</div>`
+    `<div class="chips">${btn('refl:file', 'Скачать результат', 'quiet')}${btn('restart', 'Начать заново', 'quiet')}</div>`
   )
 }
 function history() {
@@ -1144,7 +1144,7 @@ function history() {
   ]
   const last = CASE_COUNT // после последней карточки идут вопросы
   const p = Math.min(last, s.hp || 0)
-  const pager = `<div class="pager"><button data-a="hp:-1" class="quiet"${p === 0 ? ' disabled' : ''}>Назад</button><span>${p < last ? `${p + 1} из ${last}` : 'Ваши выводы'}</span><button data-a="hp:1" class="primary"${p === last ? ' disabled' : ''}>Дальше</button></div>`
+  const pager = `<div class="pager"><button data-a="hp:-1" class="quiet"${p === 0 ? ' disabled' : ''}>Назад</button><span>${p < last ? `${p + 1} из ${last}` : 'Рефлексия'}</span><button data-a="hp:1" class="primary"${p === last ? ' disabled' : ''}>Дальше</button></div>`
   if (p === last) return reflectionHtml(reflStatus) + pager
   return (
     (p === 0
@@ -1231,21 +1231,21 @@ function render(reset = false) {
   const next = [
     'К подготовке',
     pending ? 'Начать встречи' : 'К деньгам',
-    'Продолжить',
+    'Дальше',
     m.pure
       ? 'К расписанию'
       : sheet + 1 < s.funds.length
         ? 'К следующему договору'
         : 'Подтвердить условия',
-    'Продолжить',
-    'Продолжить',
+    'Дальше',
+    'Дальше',
     'Подписать план',
     'Подтвердить ответ',
     'Посмотреть свой путь',
     'К итогам лаборатории',
     'Сравнить с реальной историей',
     'К итогам лаборатории',
-    'Вернуться к результатам кейса 1',
+    'Вернуться к итогам лаборатории',
   ][i]
   root.innerHTML = `<header><strong>Архитектура финансирования</strong>${i >= 1 && i <= 7 ? worldTabs(i === 1) : '<span>Кейс 01 · Особо чистый газ</span>'}<div class="progress">${i > 0 && i < 8 ? 'Акт ' + (i < 5 ? 'I' : i < 7 ? 'II' : 'III') + ' · шаг ' : i > 7 ? 'Итоги' : 'Вступление'}${i > 0 && i < 8 ? bars(i, 7) + i + ' / 7' : ''}</div>${i >= 1 && i <= 7 ? '' : btn('worldopen', 'Мир', 'book')}${btn('allcases', 'Все кейсы', 'book')}${btn('help', 'Как играть', 'book')}${btn('facts', 'Факты', 'book')}${btn('book', icon('book') + ' Книжка', 'book')}${playerChip()}</header>
  <main class="${i === 1 ? 'planning' : ''}"><article>${i === 9 ? actStatus(3) : ''}${screens[i]()}</article></main>
@@ -1348,7 +1348,7 @@ function click(action) {
   }
   if (op === 'book')
     return show(
-      'Записная книжка',
+      'Книжка',
       book() +
         (new URLSearchParams(location.search).has('dev')
           ? btn('restore', 'Открыть последний завершённый путь', 'link')
