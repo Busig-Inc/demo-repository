@@ -72,7 +72,7 @@ export const helpBody = () => {
     `<h3>${esc(st[1].title)}</h3><ul>${st[1].points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` +
     `<h3>${esc(st[2].title)}</h3><ul>${st[2].points.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` +
     `<h3>Что означают подписи в игре</h3>${E.help.ui.map(([n, d]) => `<div class="row"><span>${esc(n)}</span><strong>${esc(d)}</strong></div>`).join('')}` +
-    `<div class="chips"><button data-a="worldopen" class="quiet">Открыть мир игры</button><button data-e="again" class="link">${E.help.again}</button></div>`
+    `<div class="chips"><button data-e="again" class="link">${E.help.again}</button></div>`
   )
 }
 

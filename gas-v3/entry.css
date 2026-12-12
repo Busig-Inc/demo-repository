@@ -1547,7 +1547,7 @@ article:has(> .paging) > .paging {
   margin-top: 14px;
   flex: none;
 }
-article:has(> .paging) > :not(.hero):not(.paging):not([hidden]) {
+article:has(> .paging) > :not(.hero):not(.paging):not(.inbox):not(.factline):not([hidden]) {
   flex: 1;
   align-items: stretch;
 }
@@ -1573,4 +1573,96 @@ article:has(> .paging) .panel li {
 article:has(> .paging) .panel h2 {
   font-size: 1.35em;
   margin-bottom: 10px;
+}
+
+/* Шаг «Откуда взять финансирование» и входящие документы */
+.hero.plain > div {
+  max-width: 62%;
+}
+.hero.plain:before {
+  display: none;
+}
+.estimate {
+  display: grid;
+  grid-template-columns: minmax(150px, 34%) 1fr;
+  gap: 18px;
+  align-items: center;
+}
+.estimate img {
+  width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+.estimate .row small {
+  display: block;
+  font-weight: 400;
+  opacity: 0.7;
+  font-size: 12px;
+}
+.estimate .hint,
+.panel label small {
+  display: block;
+  opacity: 0.7;
+  font-size: 12px;
+  margin-top: 4px;
+}
+.panel label input[type='text'] {
+  width: 100%;
+}
+.inbox {
+  margin-bottom: 12px;
+}
+.inbox .doc {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.inbox .doc:first-of-type {
+  border-top: 0;
+}
+.inbox .doc p {
+  margin: 3px 0 0;
+}
+.factline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  margin: 0 0 12px;
+  font-size: 13px;
+  opacity: 0.85;
+}
+.factline .link {
+  padding: 0;
+  margin-right: 2px;
+}
+.choice .gives {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  opacity: 0.8;
+}
+article:has(> .paging) > .paging,
+article:has(> .caseflow) > .pager {
+  margin-top: auto;
+  position: sticky;
+  bottom: 0;
+  padding: 8px 0;
+  background: var(--paper);
+}
+
+dialog > button.primary {
+  margin-top: 18px;
+}
+
+.asks .choice {
+  width: 100%;
+  text-align: left;
+  margin-top: 6px;
+}
+.doc.answered {
+  background: var(--card);
+}
+.doc.answered p {
+  margin: 3px 0 0;
 }

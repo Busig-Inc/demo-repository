@@ -18,6 +18,8 @@ export const initial = () => ({
   growth: 'stay',
   crisis: [],
   delay: false,
+  read: [],
+  asked: [],
 })
 export const visits = {
   lena: [

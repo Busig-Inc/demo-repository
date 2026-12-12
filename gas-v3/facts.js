@@ -94,13 +94,20 @@ const esc = (t) =>
         c
       ],
   )
+/** Номер факта в окне «Факты»: порядок ключей в FACTS. На экранах игры на факты ссылаются по этим номерам. */
+export const factNo = (k) => Object.keys(FACTS).indexOf(k) + 1
 const card = (k) => {
   const f = FACTS[k]
-  return `<section><h3>${esc(f.title)}</h3><p>${esc(f.text)}</p><p>${f.links.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' · ')}</p></section>`
+  return `<section id="fact-${k}"><h3>Факт ${factNo(k)}. ${esc(f.title)}</h3><p>${esc(f.text)}</p><p>${f.links.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' · ')}</p></section>`
 }
 /** Тело окна «Факты»: сначала факты для текущего экрана, остальные ниже. */
-export function factsBody(page) {
-  const first = BY_PAGE[page] || []
+export function factsBody(page, focus = '') {
+  const first = focus ? [focus] : BY_PAGE[page] || []
   const rest = Object.keys(FACTS).filter((k) => !first.includes(k))
   return [...first, ...rest].map(card).join('')
 }
+/** Строка «Факты по теме: 1, 6» с кнопками, открывающими окно «Факты» на нужном факте. */
+export const factsLine = (keys) =>
+  keys.length
+    ? `<p class="factline"><span>Факты по теме:</span>${keys.map((k) => `<button data-a="facts:${k}" class="link" title="${esc(FACTS[k].title)}">Факт ${factNo(k)}</button>`).join('')}</p>`
+    : ''
