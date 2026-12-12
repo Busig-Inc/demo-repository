@@ -2,6 +2,7 @@
 // Кнопки здесь используют data-e, поэтому обработчик игры (button[data-a]) их не видит.
 import { E } from './entry.texts.js'
 import { atlasHtml, atlasSelect } from './atlas.js'
+import { resourceRoot } from './resources.js'
 import {
   worldState,
   worldTabs,
@@ -119,10 +120,13 @@ export function gate(root, start, { force = false } = {}) {
   const foot = (left, right) => `${left}<span></span>${right}`
 
   function draw() {
+    root.classList.remove('bleed')
     if (step === 0) {
       const L = E.login
-      frame(
-        `<div class="cover"><div><span class="tag">${L.tag}</span><h1>${L.title}</h1><p>${L.lead}</p>
+      root.classList.add('bleed')
+      root.innerHTML = `<div class="v1stage"><main class="v1start">
+<img src="${resourceRoot}../logo/logo-stacked.svg" alt="Архитектура финансирования">
+<p class="tl">${L.tagline}</p>
 <form data-e="form" class="entry">
 <label>${L.name}<input name="name" autocomplete="off" maxlength="30" placeholder="${L.namePh}" value="${esc(form.name)}" aria-invalid="${!!errors.name}"></label>
 <small class="hint">${errors.name ? `<span class="warn">${errors.name}</span>` : L.nameHint}</small>
@@ -131,18 +135,15 @@ export function gate(root, start, { force = false } = {}) {
 <label class="check"><input type="checkbox" name="consent" aria-label="Согласие на обработку данных" ${form.consent ? 'checked' : ''}> <span>${L.consent}</span></label>
 <details class="privacy"><summary>${L.consentMore}</summary><p>${L.privacy}</p></details>
 ${errors.consent ? `<small class="hint warn">${errors.consent}</small>` : ''}
-</form></div></div>`,
-        foot(
-          '<span></span>',
-          `<button data-e="login" class="primary">${L.next}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></button>`,
-        ),
-      )
+</form>
+<button data-e="login" class="v1go">${L.next}</button>
+<small class="dsk">Версия для компьютера</small>
+</main></div>`
       return
     }
     if (step === 1 && !atlasDone) {
-      root.innerHTML = `<header><strong>Архитектура финансирования</strong><span>Карта мира</span><div class="progress">Выбор кейса</div></header>
- <main class="wmain"><div class="wintro"><h1>Выберите кейс</h1><p>Сейчас открыт один кейс. Нажмите на точку на карте, чтобы прочитать о нём.</p></div>${atlasHtml()}</main>
- <footer><button data-e="back" class="quiet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m7-7-7 7 7 7"/></svg>${E.nav.back}</button><span></span><span></span></footer>`
+      root.classList.add('bleed')
+      root.innerHTML = atlasHtml()
       return
     }
     if (step === total) {

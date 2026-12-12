@@ -315,9 +315,6 @@ export function worldClick(e) {
     ws.tab = 'map'
     ws.place = id
     ws.seen.add(id)
-    const place = PLACES.find((item) => item.id === id)
-    const z = 1.15
-    ws.view = { z, x: place.x < 50 ? 0 : 1 - z, y: (-(z - 1) * place.y) / 100 }
   } else if (kind === 'close') {
     ws.place = null
   } else if (kind === 'zoom') {
@@ -378,7 +375,7 @@ function budgetTab() {
 }
 
 function wordsTab() {
-  return `<p class="count">Значения терминов из игры.</p><div class="words">${WORDS.map(([w, d]) => `<div class="row"><span>${esc(w)}</span><strong>${esc(d)}</strong></div>`).join('')}</div>`
+  return `<p class="count">Значения терминов из игры.</p><div class="words">${WORDS.map(([w, d]) => `<div class="word"><h3>${esc(w)}</h3><p>${esc(d)}</p></div>`).join('')}</div>`
 }
 
 function roleTab() {

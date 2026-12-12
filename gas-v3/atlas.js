@@ -104,17 +104,24 @@ export const atlasSelect = (id) => {
   if (CASES.some((c) => c.id === id)) state.sel = id
 }
 
-/** Карта мира и карточка выбранного кейса. Кнопки: data-e="pt" data-id, data-e="case" (начать открытый кейс). */
+/** Экран «Карта мира» как в первой версии: карта на весь экран, плашка названия сверху, точки-квадраты, панель справа.
+ *  Кнопки: data-e="pt" data-id (выбрать точку), data-e="case" (начать открытый кейс), data-e="back". */
 export function atlasHtml() {
   const c = CASES.find((x) => x.id === state.sel)
+  const lock =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'
   const pins = CASES.map(
-    (x) =>
-      `<button data-e="pt" data-id="${x.id}" class="apin ${x.st}${x.id === state.sel ? ' sel' : ''}${x.lft ? ' lft' : ''}" style="left:${x.x}%;top:${x.y}%" aria-label="${esc(x.country)}. ${esc(x.sub)}"><i></i><span><b>${esc(x.country)}</b><small>${esc(x.sub)}</small></span></button>`,
+    (x, i) =>
+      `<button data-e="pt" data-id="${x.id}" class="loc ${x.st}${x.id === state.sel ? ' sel' : ''}${x.lft ? ' lft' : ''}" style="left:${x.x}%;top:${x.y}%" aria-label="${esc(x.country)}. ${esc(x.sub)}"><span class="m">${x.st === 'locked' ? lock : String(i + 1).padStart(2, '0')}</span><span class="t"><b>${esc(x.country)}</b><small>${esc(x.sub)}</small></span></button>`,
   ).join('')
-  return `<div class="atlas"><div class="amap"><img src="${resourceRoot}illustrations/world.webp" alt="Карта мира" draggable="false">${pins}</div>
-<aside class="acard"><span class="tag">${c.st === 'active' ? 'Открыт' : c.id === 'insulin' ? 'Закрыт' : 'Скоро'}</span><h2>${esc(c.country)}</h2><p class="when">${esc(c.date || c.sub)}</p><h3>${esc(c.name)}</h3><p>${esc(c.text)}</p>${
+  const state1 = c.st === 'active' ? 'Открыт' : c.id === 'insulin' ? 'Закрыт' : 'Скоро'
+  return `<div class="v1stage">
+<div class="v1bar"><div class="v1case"><img src="${resourceRoot}../logo/logo-horizontal.svg" alt="Архитектура финансирования"><span class="v1lbl">Карта мира</span></div><button data-e="back" class="v1btn" aria-label="Назад">← Назад</button></div>
+${pins}
+<div class="v1legend"><span><i class="m a"></i>Открыт</span><span><i class="m l"></i>Закрыт или скоро</span></div>
+<aside class="v1drawer"><span class="v1lbl lamp">${esc(c.country)} · ${state1}</span><h2>${esc(c.name)}</h2><p class="where">${esc(c.date || c.sub)}</p><p>${esc(c.text)}</p>${
     c.st === 'active'
-      ? `<button data-e="case" class="primary">${esc(c.go)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></button>`
-      : '<button class="primary" disabled>Недоступно</button>'
+      ? `<button data-e="case" class="v1go">${esc(c.go)} →</button>`
+      : '<button class="v1go" disabled>Недоступно</button>'
   }</aside></div>`
 }

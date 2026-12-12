@@ -1155,3 +1155,485 @@ header .player b {
 .planning .words .row {
   padding: 5px 0;
 }
+
+/* ===== Карта мира кейсов: как в первой версии, на весь экран ===== */
+#game.bleed {
+  display: grid;
+  grid-template-rows: 1fr;
+  place-items: center;
+  background: #f1f2ec;
+}
+.v1stage {
+  --glass: rgba(251, 251, 247, 0.94);
+  --lamp: #244631;
+  --lamp-ink: #ffffff;
+  --lamp-deep: #244631;
+  --text: #1e2e26;
+  --muted: #5b6a61;
+  --rule: rgba(30, 46, 38, 0.14);
+  --rule-2: rgba(30, 46, 38, 0.32);
+  --r: 20px;
+  position: relative;
+  width: min(100vw, 177.78dvh);
+  aspect-ratio: 16 / 9;
+  background: url(/resources/illustrations/world.webp) center / cover;
+  overflow: hidden;
+  container-type: inline-size;
+  color: var(--text);
+}
+.v1bar {
+  position: absolute;
+  z-index: 6;
+  left: 0;
+  right: 0;
+  top: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: clamp(10px, 1.6cqw, 22px) clamp(14px, 2.4cqw, 32px);
+}
+.v1case {
+  display: grid;
+  gap: 4px;
+  background: var(--glass);
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  padding: 10px 16px 12px;
+}
+.v1case img {
+  width: 230px;
+  height: auto;
+  display: block;
+}
+.v1lbl {
+  font: 600 11px/1.2 var(--font-acc);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.v1lbl.lamp {
+  color: var(--lamp-deep);
+}
+.v1btn {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r);
+  background: var(--glass);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.v1stage .loc {
+  position: absolute;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--text);
+}
+.v1stage .loc.lft {
+  flex-direction: row-reverse;
+}
+.v1stage .loc .m {
+  width: clamp(24px, 2.4cqw, 32px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--text);
+  border-radius: var(--r);
+  background: var(--glass);
+  font: 600 12px/1 var(--font-acc);
+}
+.v1stage .loc.active .m {
+  background: var(--lamp);
+  border-color: var(--lamp);
+  color: var(--lamp-ink);
+  box-shadow: 0 0 0 6px rgba(36, 70, 49, 0.30);
+}
+.v1stage .loc.locked .m {
+  border-style: dashed;
+  border-color: rgba(30, 46, 38, 0.6);
+  color: var(--muted);
+  background: rgba(251, 251, 247, 0.82);
+}
+.v1stage .loc.sel .m {
+  outline: 3px solid #fff;
+}
+.v1stage .loc .t {
+  padding: 5px 10px;
+  background: var(--glass);
+  border-radius: var(--r);
+  border: 1px solid var(--rule);
+  text-align: left;
+  white-space: nowrap;
+  display: grid;
+}
+.v1stage .loc.lft .t {
+  text-align: right;
+}
+.v1stage .loc .t b {
+  font: 600 14px/1.2 var(--font);
+}
+.v1stage .loc .t small {
+  margin-top: 2px;
+  font: 600 10px/1.2 var(--font-acc);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.v1stage .loc.active .t small {
+  color: var(--lamp-deep);
+}
+.v1legend {
+  position: absolute;
+  z-index: 5;
+  left: clamp(34px, 5cqw, 70px);
+  bottom: clamp(30px, 4.4cqw, 64px);
+  display: flex;
+  gap: 18px;
+  padding: 10px 16px;
+  background: var(--glass);
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+}
+.v1legend span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 10.5px/1 var(--font-acc);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.v1legend .m {
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--text);
+  border-radius: var(--r);
+  background: var(--glass);
+}
+.v1legend .m.a {
+  background: var(--lamp);
+  border-color: var(--lamp);
+}
+.v1legend .m.l {
+  border-style: dashed;
+  border-color: rgba(30, 46, 38, 0.6);
+}
+.v1drawer {
+  position: absolute;
+  z-index: 7;
+  top: clamp(60px, 7.4cqw, 106px);
+  bottom: clamp(34px, 4.6cqw, 66px);
+  right: clamp(34px, 4.6cqw, 66px);
+  width: min(380px, 32%);
+  background: rgba(251, 251, 247, 0.98);
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r);
+  padding: clamp(16px, 2cqw, 28px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: auto;
+}
+.v1drawer h2 {
+  margin: 0;
+  font: 500 clamp(24px, 2.4cqw, 32px) / 1.05 var(--font-acc);
+  letter-spacing: -0.01em;
+}
+.v1drawer p {
+  margin: 0;
+}
+.v1drawer .where {
+  font-size: 13px;
+  color: var(--muted);
+}
+.v1go {
+  margin-top: auto;
+  height: 46px;
+  border-radius: var(--r);
+  border: 0;
+  background: var(--lamp);
+  color: var(--lamp-ink);
+  font: 600 15px/1 var(--font);
+  cursor: pointer;
+  justify-content: center;
+}
+.v1go:hover {
+  background: #1b3625;
+}
+.v1go[disabled] {
+  background: transparent;
+  border: 1px dashed var(--rule-2);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+/* ===== Экран карты внутри игры: на всю рабочую область, фон белый, без рамок ===== */
+main:has(.wmap > .mapimg) {
+  padding: 0;
+  overflow: hidden;
+  background: #fefefe;
+  position: relative;
+}
+main:has(.wmap > .mapimg) > article {
+  max-width: none;
+  height: 100%;
+  padding: 0;
+  position: relative;
+}
+main:has(.wmap > .mapimg) .world {
+  height: 100%;
+  padding: 0;
+  display: block;
+}
+main:has(.wmap > .mapimg) .wmap {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+main:has(.wmap > .mapimg) .mapimg {
+  height: auto;
+  width: min(100%, calc((100dvh - 134px) * 1672 / 941));
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: hidden;
+}
+main:has(.wmap > .mapimg) .preparation {
+  position: absolute;
+  z-index: 8;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(720px, 60%);
+  text-align: center;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 6px 16px;
+  box-shadow: 0 2px 12px #0001;
+}
+main:has(.wmap > .mapimg) .preparation h1 {
+  margin: 0;
+  font-size: 1.25em;
+}
+main:has(.wmap > .mapimg) .preparation b {
+  font-weight: 500;
+  font-size: 0.9em;
+}
+main:has(.wmap > .mapimg) .visits-access {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+main:has(.wmap > .mapimg) .wcard.float {
+  background: #fff;
+}
+main:has(.wmap > .mapimg) .preparation {
+  display: block;
+}
+main:has(.wmap > .mapimg) .wcard.float img {
+  max-height: 84px;
+}
+.v1stage .loc.locked {
+  background: none;
+  color: var(--text);
+}
+.v1stage .loc small {
+  color: var(--muted);
+}
+/* Панель внизу слева, чтобы не закрывать точки справа (Китай, Япония, Австралия) */
+.v1drawer {
+  top: auto;
+  right: auto;
+  left: clamp(34px, 4.6cqw, 66px);
+  width: min(360px, 30%);
+  max-height: 52%;
+}
+.v1legend {
+  left: auto;
+  right: clamp(34px, 5cqw, 70px);
+}
+/* Экран карты: шапка и нижняя панель белые, единое полотно с картой */
+body:has(.wmap > .mapimg),
+#game:has(.wmap > .mapimg) {
+  background: #fefefe;
+}
+#game:has(.wmap > .mapimg) > header,
+#game:has(.wmap > .mapimg) > footer {
+  background: #fefefe;
+  border-color: transparent;
+  box-shadow: none;
+}
+/* Экран карты: шапка и нижняя панель белые, единое полотно с картой */
+body:has(.wmap > .mapimg),
+#game:has(.wmap > .mapimg) {
+  background: #fefefe;
+}
+#game:has(.wmap > .mapimg) > header,
+#game:has(.wmap > .mapimg) > footer {
+  background: #fefefe;
+  border-color: transparent;
+  box-shadow: none;
+}
+/* Справка: карточка на каждое слово */
+.world .words {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.world .words .word {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--green);
+  border-radius: var(--radius);
+  padding: 14px 16px 16px;
+}
+.world .words .word h3 {
+  margin: 0 0 6px;
+  font-size: 1.1em;
+  color: var(--green);
+}
+.world .words .word p {
+  margin: 0;
+  line-height: 1.4;
+}
+.world:has(.words) .count {
+  margin: 0 0 12px;
+}
+/* Экран карты: шапка и нижняя панель белые, единое полотно с картой */
+body:has(.wmap > .mapimg),
+#game:has(.wmap > .mapimg) {
+  background: #fefefe;
+}
+#game:has(.wmap > .mapimg) > header,
+#game:has(.wmap > .mapimg) > footer {
+  background: #fefefe;
+  border-color: transparent;
+  box-shadow: none;
+}
+/* Справка: карточка на каждое слово */
+
+/* Справка: карточка на каждое слово */
+.world .words {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  align-items: start;
+  padding: 0 4px 16px;
+}
+.world .words .word {
+  display: block;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px 16px;
+  margin: 0;
+  box-shadow: inset 0 3px 0 var(--green);
+}
+.world .words .word h3 {
+  margin: 0 0 6px;
+  font-size: 1.1em;
+  color: var(--green);
+}
+.world .words .word p {
+  margin: 0;
+  line-height: 1.4;
+}
+.world:has(.words) .count {
+  margin: 0 0 12px;
+}
+
+/* Форма входа: как стартовый экран первой версии (карта мира, по центру карточка с логотипом) */
+.v1start {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(460px, 62%);
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 28px 34px 24px;
+  background: rgba(251, 251, 247, 0.96);
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r);
+  text-align: center;
+}
+.v1start img {
+  width: min(100%, 240px);
+  height: auto;
+}
+.v1start .tl {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+  max-width: 36ch;
+}
+.v1start form {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+}
+.v1start label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.v1start label.check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-weight: 400;
+  font-size: 12.5px;
+  margin-top: 4px;
+}
+.v1start input:not([type='checkbox']) {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--rule-2);
+  border-radius: 12px;
+  background: #fff;
+  font: inherit;
+  font-weight: 400;
+}
+.v1start .hint {
+  font-size: 12px;
+  color: var(--muted);
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+}
+.v1start .warn {
+  color: #99431f;
+}
+.v1start .privacy {
+  font-size: 12px;
+  color: var(--muted);
+}
+.v1start .v1go {
+  width: 100%;
+  margin-top: 4px;
+}
+.v1start .dsk {
+  font: 600 10.5px/1.2 var(--font-acc);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
