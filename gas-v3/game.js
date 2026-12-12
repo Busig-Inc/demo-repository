@@ -885,7 +885,7 @@ function render(reset = false) {
   ][i]
   root.innerHTML = `<header><strong>Архитектура финансирования</strong><span>Кейс 01 · Особо чистый газ</span><div class="progress">${i > 0 && i < 8 ? 'Акт ' + (i < 5 ? 'I' : i < 7 ? 'II' : 'III') : i > 7 ? 'Итоги' : 'Демо 0.3'}${bars(Math.min(i, 7), 7)} ${Math.min(i, 7)} / 7</div>${btn('book', icon('book') + ' Книжка', 'book')}</header>
  <main><article>${screens[i]()}</article></main>
- <footer>${i ? btn('back', icon('back') + (i === 10 ? 'К карте пути' : 'Назад'), 'quiet') : `<a href="${location.pathname.endsWith("/gas-v3/") || location.pathname.endsWith("/gas-v3/index.html") ? "../insulin/" : "./insulin/"}">← Демо «Инсулин»</a>`}
+ <footer>${i ? btn('back', icon('back') + (i === 10 ? 'К карте пути' : 'Назад'), 'quiet') : `<a href="${location.pathname.endsWith("/gas-v3/") || location.pathname.endsWith("/gas-v3/index.html") ? "../insulin.html" : "./insulin.html"}">← Демо «Инсулин»</a>`}
  <small role="status">${i === 3 && m.co > m.wallet ? 'Недостаточно денег для софинансирования' : i > 0 && i < 8 ? 'Суммы и условия — учебные допущения' : ''}</small>
  ${btn('next', next + icon('next'), 'primary', disabled)}</footer>`
   root.querySelector('main').scrollTop = reset ? 0 : scroll
