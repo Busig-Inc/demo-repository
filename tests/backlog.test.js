@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
 
 const html = readFileSync(new URL('../public/backlog/index.html', import.meta.url), 'utf8');
+const shared = readFileSync(new URL('../public/backlog/shared.js', import.meta.url), 'utf8');
 const windows = [];
 const daniil = 'Даниил Щедрин';
 const initial = () => ({
@@ -18,10 +19,13 @@ async function openPage(me = null, data = initial()) {
   const w = new Window({ url: 'http://localhost/backlog/', settings: {
     enableJavaScriptEvaluation: true, suppressInsecureJavaScriptEnvironmentWarning: true,
     disableCSSFileLoading: true, disableComputedStyleRendering: true,
+    disableJavaScriptFileLoading: true,
   } });
   windows.push(w);
   w.localStorage.setItem('baf-local-v1', JSON.stringify(data));
   if (me !== null) w.localStorage.setItem('baf-me', me);
+  w.fetch = async () => Response.json({ enabled: false });
+  w.eval(shared);
   w.document.write(html.replace(/<script>[\s\S]*?<\/script>/g, ''));
   w.eval(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
   await vi.waitFor(() => expect(w.document.querySelector('#syncTxt').textContent).toBe('локальная копия'));
