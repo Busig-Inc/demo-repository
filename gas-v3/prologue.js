@@ -1,3 +1,4 @@
+import { faceOf } from './world.js'
 // Вступление: разговор с Аркадием из трёх реплик. Замена экрана intro().
 // Денег Аркадий в начале не предлагает: сначала рассказывает про спрос, потом спрашивает про установку,
 // и только в конце говорит про деньги. Ответы игрока влияют на дальнейшую игру (см. TALK[i][1][k][2]).
@@ -19,7 +20,7 @@ export const TALK = [
     ],
   ],
   [
-    '«Тогда давайте так: деньги на установку я найду, делаете вы, продаю я. Что скажете?»',
+    '«Тогда давайте так: деньги на установку я найду, делаете вы, продаю я. Вам это тоже выгодно: вторая установка возьмёт заказы на себя, первая освободится для опытов, а часть прибыли пойдёт на исследования. Что скажете?»',
     [
       ['Мне надо поговорить с людьми и в институте. Дайте десять дней.', '«Хорошо, через десять дней позвоню».', ''],
       ['Согласен, договорились.', '«Отлично, на той неделе привезу бумаги».', 'На подготовку остаётся 4 дня вместо 10.'],
@@ -34,31 +35,47 @@ export const rushed = (s) => s.talk?.[2] === 1
 /** Разговор закончен: ответили на три реплики или отказались в первой. */
 export const talkDone = (s) => declined(s) || (s.talk?.length || 0) >= 3
 
+const unq = (x) => x.replace(/[«»]/g, '').trim()
+const dot = (x) => (/[.!?…]$/.test(x) ? x : x + '.')
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
 /** Экран вступления. Один экран на один обмен репликами: пролистываем, а не прокручиваем. dev = true показывает создателям, на что влияет ответ. */
 export function talkHtml(s, dev = false) {
   const T = s.talk || []
   const tag = '<span class="tag">Россия · начало 2000-х</span>'
+  const face = (mood = 0) => faceOf('Аркадий', mood, 'md')
   if (!T.length && !s.tin) {
     return `<div class="cover"><div class="talk">${tag}<h1>Особо<br>чистый газ</h1>
-<p class="setting">Вечер. Вы задержались в лаборатории, и в дверях появляется Аркадий. Он уже полтора года покупает у вас газ и обычно звонит заранее. Сегодня он пришёл без звонка.</p>
+<p class="setting">Вечер. Вы задержались в лаборатории, и в дверях появляется Аркадий, директор небольшого завода. Он полтора года покупает у вас газ, фасует его в баллоны и перепродаёт трём заводам электроники. Обычно он звонит заранее, но сегодня пришёл без звонка.</p>
 <button data-a="tin" class="primary">Дальше</button></div></div>`
   }
   const last = T.length - 1
-  const prev = T.length
-    ? `<p class="me">${esc(TALK[last][1][T[last]][0])}</p><p class="ark">${esc(TALK[last][1][T[last]][1])}</p>${dev && TALK[last][1][T[last]][2] ? `<small class="fx">Для создателей: ${esc(TALK[last][1][T[last]][2])}</small>` : ''}`
-    : ''
   const over = talkDone(s)
+  const reply = T.length ? TALK[last][1][T[last]][1] : ''
+  const me = T.length ? `<p class="me">${esc(TALK[last][1][T[last]][0])}</p>` : ''
+  const fx = (k) => (dev && k ? `<small class="fx">Для создателей: ${esc(k)}</small>` : '')
+  const bubble = (text, mood) => `<div class="ark">${face(mood)}<p>${esc(text)}</p></div>`
   const now = over
-    ? declined(s)
-      ? '<p class="end"><b>Аркадий ушёл без предложения.</b> Деньги на развитие придётся искать в другом месте.</p>'
-      : `<p class="end"><b>Аркадий ушёл ждать ответа.</b> ${rushed(s) ? 'Вы согласились сразу, поэтому на подготовку остаётся только 4 дня.' : 'У вас есть 10 дней.'} Нужно выяснить, откуда брать деньги и на каких условиях.</p>`
-    : `<p class="ark">${esc(TALK[T.length][0])}</p><div class="stack">${TALK[T.length][1]
+    ? bubble(reply, declined(s) ? 3 : 1) +
+      fx(T.length ? TALK[last][1][T[last]][2] : '') +
+      (declined(s)
+        ? '<p class="end"><b>Аркадий ушёл без предложения.</b> Установка остаётся одна: лаборатория продолжит исследования на базовом бюджете, но новых заказов взять не сможет. Дальше вы увидите, к чему это приведёт.</p>'
+        : `<p class="end"><b>Аркадий ушёл ждать ответа.</b> ${rushed(s) ? 'Вы согласились сразу, поэтому на подготовку остаётся только 4 дня.' : 'У вас есть 10 дней.'} Нужно выяснить, откуда брать деньги и на каких условиях.</p>`) +
+      '<button data-a="next" class="primary">К подготовке</button>'
+    : bubble(
+        !reply
+          ? TALK[T.length][0]
+          : reply.startsWith('«')
+            ? '«' + dot(unq(reply)) + ' ' + unq(TALK[T.length][0]) + '»'
+            : reply + ' ' + TALK[T.length][0],
+        0,
+      ) +
+      fx(T.length ? TALK[last][1][T[last]][2] : '') +
+      `<div class="stack">${TALK[T.length][1]
         .map(
-          ([r, , fx], k) =>
-            `<button data-a="talk:${k}" class="choice"><span class="top"><b>${esc(r)}</b></span>${dev && fx ? `<span class="desc">${esc(fx)}</span>` : ''}</button>`,
+          ([r, , k]) =>
+            `<button data-a="talk:${TALK[T.length][1].findIndex((x) => x[0] === r)}" class="choice"><span class="top"><b>${esc(r)}</b></span>${dev && k ? `<span class="desc">${esc(k)}</span>` : ''}</button>`,
         )
         .join('')}</div>`
-  return `<div class="cover"><div class="talk">${tag}<small class="step">Разговор с Аркадием, ${Math.min(T.length + 1, 3)} из 3</small>${prev}${now}${T.length ? '<button data-a="retalk" class="link">Начать разговор заново</button>' : ''}</div></div>`
+  return `<div class="cover"><div class="talk">${tag}<small class="step">Разговор с Аркадием, ${Math.min(T.length + 1, 3)} из 3</small>${me}${now}${T.length ? '<button data-a="retalk" class="link">Начать разговор заново</button>' : ''}</div></div>`
 }

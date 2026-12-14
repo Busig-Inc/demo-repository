@@ -25,6 +25,9 @@ import {
   worldState,
   worldBody,
   worldTabs,
+  focusPlace,
+  resetView,
+  faceOf,
 } from './world.js'
 import { talkHtml, talkDone, rushed } from './prologue.js'
 import { gate, playerChip, helpBody, signOutBody, signOut } from './entry.js'
@@ -42,6 +45,41 @@ const root = document.querySelector('#game'),
   modal = document.querySelector('dialog')
 const key = 'afg.gas.v3'
 let reflStatus = ''
+let justNoted = false
+// Камера возвращается к общему виду, когда окно встречи закрыто. Если игрок только что записал встречу, Книжка подсвечивается.
+modal.addEventListener('close', () => {
+  if (s.page === 1) resetView()
+  if (justNoted) {
+    justNoted = false
+    const b = root.querySelector('[data-a="book"]')
+    b?.classList.remove('pulse')
+    void b?.offsetWidth
+    b?.classList.add('pulse')
+    setTimeout(() => b?.classList.remove('pulse'), 1600)
+  }
+})
+/** Запись «влетает» в кнопку Книжка. */
+function flyToBook(from, text) {
+  const to = root.querySelector('[data-a="book"]')
+  if (!from || !to || !modal.open) return
+  const a = from.getBoundingClientRect(),
+    b = to.getBoundingClientRect()
+  const el = document.createElement('div')
+  el.className = 'flyer'
+  el.textContent = text
+  el.style.cssText = `left:${a.left}px;top:${a.top}px;width:${a.width}px`
+  modal.append(el)
+  const dx = b.left + b.width / 2 - (a.left + a.width / 2),
+    dy = b.top + b.height / 2 - (a.top + a.height / 2)
+  const anim = el.animate(
+    [
+      { transform: 'translate(0,0) scale(1)', opacity: 1 },
+      { transform: `translate(${dx}px,${dy}px) scale(.12)`, opacity: 0.2 },
+    ],
+    { duration: 800, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' },
+  )
+  anim.onfinish = () => el.remove()
+}
 let s = initial(),
   m,
   task = '',
@@ -134,6 +172,9 @@ const visitByPlace = {
   patent: 'lawyer',
   analysis: 'check',
 }
+const placeOf = Object.fromEntries(
+  Object.entries(visitByPlace).map(([p, v]) => [v, p]),
+)
 function diary() {
   const view = worldState()
   const map = document.createElement('div')
@@ -192,8 +233,7 @@ function diary() {
 /** Документы и ответы на вопросы: хранятся в Книжке, чтобы к ним можно было вернуться. */
 function mailbox() {
   const pages = [2, 3, 4, 5, 6, 7].filter((p) => s.page >= p)
-  const card = ([from, subject, text]) =>
-    `<div class="doc"><b>${from}. ${subject}</b><p>${text}</p></div>`
+  const card = (d) => docCard(d)
   const docs = pages.flatMap((p) => inbox(s, m, p))
   const answers = pages.flatMap((p) =>
     ask(s, m, p)
@@ -208,57 +248,51 @@ function mailbox() {
 function dailyList() {
   const used = (s.rush ? 4 : 10) - m.days
   return (
-    hero(
-      'На встречи уходят дни, на некоторые ещё и деньги. Нажмите на встречу, чтобы поставить её в ежедневник. Снять её можно до начала встречи.',
-      'team',
+    note(
+      'На встречи уходят дни, на некоторые ещё и деньги. Нажмите на встречу, чтобы поставить её в ежедневник. Снять встречу можно до того, как она началась.',
     ) +
-    split(
-      panel(
-        'Ежедневник · свободно ' + m.days + ' дн.',
-        bars(used, used + m.days) +
-          `<div class="chips">${
-            s.visits
-              .map((k, i) => {
-                const start =
-                  1 + sum(s.visits.slice(0, i).map((id) => visits[id][1]))
-                const end = start + visits[k][1] - 1
-                return btn(
-                  'task:' + k,
-                  (s.done.includes(k) ? '✓ ' : '') +
-                    start +
-                    (end > start ? '–' + end : '') +
-                    ' · ' +
-                    visits[k][0],
-                  'chip',
-                )
-              })
-              .join('') || 'Выберите встречи ниже'
-          }</div>`,
-      ),
-      panel('Кошелёк', row('Осталось', money(m.wallet))),
+    panel(
+      'Ежедневник · свободно ' + m.days + ' дн. · осталось ' + money(m.wallet),
+      bars(used, used + m.days) +
+        `<div class="chips">${
+          s.visits
+            .map((k, i) => {
+              const start =
+                1 + sum(s.visits.slice(0, i).map((id) => visits[id][1]))
+              const end = start + visits[k][1] - 1
+              return btn(
+                'task:' + k,
+                (s.done.includes(k) ? '✓ ' : '') +
+                  start +
+                  (end > start ? '–' + end : '') +
+                  ' · ' +
+                  visits[k][0],
+                'chip',
+              )
+            })
+            .join('') || 'Выберите встречи ниже'
+        }</div>`,
     ) +
-    grid(
-      list(visits, (k, [name, d, c]) =>
-        s.done.includes(k)
-          ? choice('task:' + k, name, 'Записано в Книжке', true)
-          : option(
-              'visits',
-              k,
-              name,
-              d +
-                ' дн. · ' +
-                (c ? money(c) : 'Без затрат') +
-                `<span class="gives">${MEET[k].gives}</span>`,
-            ),
-      ),
-      4,
-    )
+    `<div class="agenda">${list(visits, (k, [name, d, c]) =>
+      s.done.includes(k)
+        ? choice('task:' + k, name, 'Записано в Книжке', true)
+        : option(
+            'visits',
+            k,
+            name,
+            d +
+              ' дн. · ' +
+              (c ? money(c) : 'Без затрат') +
+              `<span class="gives">${MEET[k].gives}</span>`,
+          ),
+    )}</div>`
   )
 }
 function meeting(k) {
   task = k
   const [name, , , , , result] = visits[k]
   show(name, meetingBody(k, sequence, s.done.includes(k), result, btn, note))
+  if (s.page === 1 && placeOf[k]) focusPlace(placeOf[k])
 }
 function budget() {
   if (s.talk?.[0] === 2)
@@ -1224,6 +1258,11 @@ function paginate() {
 /** Событие шага 2–7: сначала документы и вопросы, и только потом решение. */
 const hasEvent = (i) => i >= 2 && i <= 7 && inbox(s, m, i).length > 0
 const inEvent = (i) => hasEvent(i) && !(s.read || []).includes(i)
+/** Карточка документа или ответа: лицо отправителя, если оно есть. */
+const docCard = ([from, subject, body], cls = '') => {
+  const face = faceOf(from, 0, 'sm')
+  return `<div class="doc ${cls}${face ? ' hasface' : ''}">${face}<div><b>${from}. ${subject}</b><p>${body}</p></div></div>`
+}
 function eventHtml(i) {
   const [title, text] = eventOf(s, m, i)
   const docs = inbox(s, m, i)
@@ -1235,10 +1274,7 @@ function eventHtml(i) {
     panel(
       'Документы',
       docs
-        .map(
-          ([from, subject, body]) =>
-            `<div class="doc"><b>${from}. ${subject}</b><p>${body}</p></div>`,
-        )
+        .map((d) => docCard(d))
         .join(''),
       'inbox',
     ) +
@@ -1248,12 +1284,28 @@ function eventHtml(i) {
           qs
             .map(([who, q, a], k) =>
               asked.includes(i + '-' + k)
-                ? `<div class="doc answered"><b>${who}. ${q}</b><p>${a}</p></div>`
-                : `<button data-a="ask:${i}-${k}" class="choice"><span class="top"><b>${who}</b></span><span class="desc">${q}</span></button>`,
+                ? docCard([who, q, a], 'answered')
+                : `<button data-a="qa:${i}-${k}" class="choice"><span class="top"><b>${who}</b></span><span class="desc">${q}</span></button>`,
             )
             .join('') +
             note('Ответы записываются в Книжку. Решать можно и не уточняя.'),
           'asks',
+        )
+      : '') +
+    (i === 2 && s.talk?.[0] !== 2
+      ? panel(
+          'Что вы решаете?',
+          [
+            ['keep', 'Оставить всё как есть', 'Исследования продолжаются на базовом бюджете. Второй установки нет, новых заказов лаборатория не берёт.'],
+            ['arkady', 'Принять предложение Аркадия', 'Обсудить условия и выбрать, откуда взять деньги на вторую установку. Аркадий остаётся одним из вариантов.'],
+            ['own', 'Найти деньги самим', 'Использовать спрос, но без Аркадия: фонд, промышленный партнёр, банк, заводские заказы.'],
+          ]
+            .map(
+              ([id, name, d]) =>
+                `<button data-a="fork:${id}" class="choice${s.fork === id ? ' on' : ''}"><span class="top"><b>${name}</b></span><span class="desc">${d}</span></button>`,
+            )
+            .join(''),
+          'fork',
         )
       : '') +
     factsLine(BY_PAGE[i] || [])
@@ -1262,6 +1314,7 @@ function eventHtml(i) {
 /** Кнопки над решением: вернуться к документам и ссылки на факты. */
 function withExtras(i, html) {
   const end = '</p></div></div>'
+  if (i === 1 || !html.startsWith('<div class="hero')) return html
   const at = html.indexOf(end)
   if (at < 0) return html
   const back = hasEvent(i)
@@ -1292,10 +1345,17 @@ function render(reset = false) {
         (selected('inv') &&
           (!s.amount.inv || s.amount.inv > 8000 || m.total < 6000)))) ||
     (i === 7 && !s.crisis.length) ||
-    (i === 0 && !talkDone(s)))
+    (i === 1 && !s.visits.length) ||
+    (i === 2 && s.talk?.[0] !== 2 && !s.fork))
   const next = [
     'К подготовке',
-    pending ? 'Начать встречи' : 'К деньгам',
+    !s.visits.length
+      ? 'Выберите встречи на карте'
+      : pending
+        ? s.done.length
+          ? 'Следующая встреча'
+          : 'Начать встречи'
+        : 'К деньгам',
     'Дальше',
     m.pure
       ? 'К расписанию'
@@ -1312,12 +1372,13 @@ function render(reset = false) {
     'К итогам лаборатории',
     'Вернуться к итогам лаборатории',
   ][i]
-  const nextLabel = inEvent(i) ? 'К решению' : next
+  const forkNeeded = i === 2 && inEvent(i) && s.talk?.[0] !== 2 && !s.fork
+  const nextLabel = forkNeeded ? 'Выберите, что делать' : inEvent(i) ? 'К решению' : next
   root.innerHTML = `<header><strong>Архитектура финансирования</strong>${i >= 1 && i <= 7 ? worldTabs(i === 1) : '<span>Кейс 01 · Особо чистый газ</span>'}<div class="progress">${i > 0 && i < 8 ? 'Акт ' + (i < 5 ? 'I' : i < 7 ? 'II' : 'III') + ' · шаг ' : i > 7 ? 'Итоги' : 'Вступление'}${i > 0 && i < 8 ? bars(i, 7) + i + ' / 7' : ''}</div>${i >= 1 && i <= 7 ? '' : btn('worldopen', 'Мир', 'book')}${btn('allcases', 'Все кейсы', 'book')}${btn('help', 'Как играть', 'book')}${btn('facts', 'Факты', 'book')}${btn('book', icon('book') + ' Книжка', 'book')}${playerChip()}</header>
  <main class="${i === 1 ? 'planning' : ''}"><article>${i === 9 ? actStatus(3) : ''}${inEvent(i) ? eventHtml(i) : withExtras(i, screens[i]())}</article></main>
  <footer>${i ? btn('back', icon('back') + (i === 10 ? 'К карте пути' : 'Назад'), 'quiet') : devLink()}
  ${i === 1 ? btn('agenda', 'Ежедневник · ' + m.days + ' дн. · ' + money(m.wallet), 'quiet') : ''}<small role="status">${i === 3 && m.co > m.wallet ? 'Недостаточно денег для софинансирования' : resetNotice || (i > 0 && i < 8 ? 'Суммы и условия — учебные допущения' : '')}</small>
- ${btn('next', nextLabel + icon('next'), 'primary', disabled)}</footer>`
+ ${i === 0 ? '' : btn('next', nextLabel + icon('next'), 'primary', disabled || forkNeeded)}</footer>`
   paginate()
   root.querySelector('main').scrollTop = reset ? 0 : scroll
   try {
@@ -1331,7 +1392,7 @@ function show(title, body) {
   modal.innerHTML = `<div class="top"><h2>${title}</h2>${btn('close', 'Закрыть', 'link')}</div>${body}`
   if (!modal.open) modal.showModal()
   modal.scrollTop = 0
-  if (modal.querySelector('.world')) return
+  if (modal.querySelector('.world, .agenda')) return
   if (modal.scrollHeight > modal.clientHeight + 1) {
     // заголовок не остаётся один внизу страницы: склеиваем его со следующим блоком
     for (const h of [...modal.children].slice(1)) {
@@ -1416,7 +1477,7 @@ function toggle(group, k) {
 }
 function click(action) {
   const [op, k] = action.split(':')
-  if (op === 'ask') {
+  if (op === 'qa') {
     s.asked = s.asked || []
     if (!s.asked.includes(k)) s.asked.push(k)
     return render()
@@ -1555,6 +1616,7 @@ function click(action) {
       const pending = s.visits.find((k) => !s.done.includes(k))
       if (pending) return click('task:' + pending)
       if (s.talk?.[0] === 2) {
+        s.fork = 'keep'
         s.lines = [0, 1, 2, 3]
         s.funds = ['science']
         s.amount = { science: 0 }
@@ -1578,6 +1640,27 @@ function click(action) {
     worldState().place = null
     worldState().view = { x: 0, y: 0, z: 1 }
   }
+  if (op === 'fork') {
+    s.fork = k
+    if (k === 'keep') {
+      s.lines = [0, 1, 2, 3]
+      s.funds = ['science']
+      s.amount = { science: 0 }
+      s.terms = []
+    } else {
+      if (s.funds.includes('science')) {
+        s.funds = []
+        s.amount = {}
+      }
+      if (k === 'own' && s.funds.includes('inv')) {
+        s.funds = s.funds.filter((x) => x !== 'inv')
+        delete s.amount.inv
+        s.terms = s.terms.filter((id) => !terms.inv?.some(([x]) => id === x))
+      }
+    }
+    s.read = [...new Set([...(s.read || []), 2])]
+    return render(true)
+  }
   if (op === 'task') {
     sequence = []
     error = ''
@@ -1593,9 +1676,14 @@ function click(action) {
     )
   }
   if (op === 'note') {
+    const from = modal.querySelector('[data-a="note"]')
+    const text = MEET[task].result.replace(/^Записано:\s*/, '')
     if (!s.done.includes(task)) s.done.push(task)
     render()
-    return meeting(task)
+    meeting(task)
+    justNoted = true
+    flyToBook(from, text.slice(0, 80))
+    return
   }
   if (op === 'line') {
     if (!s.lines.includes(+k)) s.lines.push(+k)

@@ -1666,3 +1666,152 @@ dialog > button.primary {
 .doc.answered p {
   margin: 3px 0 0;
 }
+
+/* Лица из лент портретов */
+.avatar.face {
+  display: block;
+  flex: none;
+  width: 64px;
+  height: 80px;
+  border-radius: 12px;
+  background-size: 500% auto;
+  background-repeat: no-repeat;
+  background-color: #d9d9d4;
+}
+.avatar.face.sm {
+  width: 44px;
+  height: 55px;
+  border-radius: 10px;
+}
+.avatar.face.md {
+  width: 56px;
+  height: 70px;
+  border-radius: 12px;
+}
+.person .avatar.face {
+  width: 64px;
+  height: 80px;
+  overflow: visible;
+}
+/* Реплика в окне встречи: лицо, имя с двоеточием и текст */
+dialog .say {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+dialog .say p {
+  margin: 0;
+}
+/* Вступление: Аркадий слева с лицом, ответы игрока справа, как в мессенджере */
+.talk .ark {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  max-width: 60ch;
+}
+.talk .ark p {
+  margin: 0;
+}
+.talk .me {
+  justify-self: end;
+  align-self: end;
+  margin-left: auto;
+  background: var(--green);
+  color: #fff;
+  border-radius: 12px;
+  padding: 8px 14px;
+  font-weight: 500;
+}
+.talk .stack {
+  justify-items: end;
+}
+.talk .stack .choice {
+  max-width: 46ch;
+  text-align: left;
+  margin-left: auto;
+}
+.talk .end ~ .primary,
+.talk .primary {
+  margin-top: 16px;
+  align-self: start;
+}
+.talk .cover-btn,
+.cover .talk > .primary {
+  max-width: 100%;
+  width: auto;
+  min-width: 0;
+}
+/* Камера на карте при встрече */
+.mapin {
+  transition: transform 0.7s ease;
+}
+/* Запись летит в Книжку и подсвечивает кнопку */
+.flyer {
+  position: fixed;
+  z-index: 100;
+  padding: 10px 14px;
+  background: var(--green);
+  color: #fff;
+  border-radius: 12px;
+  font-size: 14px;
+  pointer-events: none;
+}
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 rgba(36, 74, 52, 0.7); transform: scale(1); }
+  40% { box-shadow: 0 0 0 12px rgba(36, 74, 52, 0); transform: scale(1.12); }
+  100% { box-shadow: 0 0 0 0 rgba(36, 74, 52, 0); transform: scale(1); }
+}
+header button.pulse {
+  animation: pulse 0.8s ease-out 2;
+  background: var(--green);
+  color: #fff;
+}
+.fork .choice.on {
+  border-color: var(--green);
+  background: var(--wash);
+}
+.fork .choice {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin-top: 8px;
+}
+.cover .talk > button.primary,
+.cover .talk > .step ~ button.primary {
+  justify-self: start;
+  align-self: start;
+  width: auto;
+  min-width: 160px;
+  padding-left: 32px;
+  padding-right: 32px;
+}
+
+dialog .agenda {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+dialog .agenda .choice,
+dialog .agenda label {
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+dialog .agenda .gives {
+  display: block;
+  margin-top: 4px;
+}
+
+.doc.hasface {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.doc.hasface p {
+  margin: 3px 0 0;
+}
+.people > .factline,
+.people > p.factline {
+  grid-column: 1 / -1;
+}

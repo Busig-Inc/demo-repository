@@ -19,6 +19,7 @@ export const initial = () => ({
   crisis: [],
   delay: false,
   read: [],
+  fork: '',
   asked: [],
 })
 export const visits = {
@@ -449,6 +450,11 @@ export function locks(s, group, key) {
         (key === 'inv' && s.funds.includes('loan')),
       2,
       'Заём и инвестор занимают одно место в смете',
+    )
+    block(
+      key === 'inv' && s.fork === 'own',
+      1,
+      'Вы решили искать деньги без Аркадия',
     )
     block(
       key === 'inv' && s.talk?.[0] === 2,

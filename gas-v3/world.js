@@ -271,11 +271,33 @@ const esc = (t) =>
   )
 const money = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' $'
 
-/** Портрет или запасной силуэт. */
-export const avatar = (p) =>
-  p.photo
-    ? `<span class="avatar"><img data-person="${p.id}" src="${resourceRoot}portraits/gas/${p.photo}" alt="${esc(p.name)}"></span>`
-    : `<svg class="avatar" viewBox="0 0 96 96" role="img" aria-label="Фото появится позже"><rect width="96" height="96" rx="14" fill="#d9d9d4"/><circle cx="48" cy="38" r="16" fill="#a9a9a3"/><path d="M16 90c2-20 16-30 32-30s30 10 32 30z" fill="#a9a9a3"/></svg>`
+/** Размеры лент портретов и высота лица в долях кадра: [высота ленты в пикселях, центр лица]. В ленте пять выражений подряд. */
+const STRIP = {
+  'arkady.jpeg': [300, 0.4],
+  'lena.jpeg': [300, 0.42],
+  'pavel.jpeg': [540, 0.4],
+  'prorector.jpeg': [300, 0.45],
+  'lawyer.jpeg': [300, 0.42],
+  'fund.jpeg': [360, 0.39],
+  'buyer.jpeg': [300, 0.4],
+  'lab.jpeg': [540, 0.36],
+}
+/** Лицо из ленты: mood 0 спокойное, 1 улыбка, 2 тревога, 3 сомнение, 4 недовольство. Рамка 4:5, как в карточке. */
+export const avatar = (p, mood = 0, cls = '') => {
+  if (!p.photo)
+    return `<svg class="avatar" viewBox="0 0 96 96" role="img" aria-label="Фото появится позже"><rect width="96" height="96" rx="14" fill="#d9d9d4"/><circle cx="48" cy="38" r="16" fill="#a9a9a3"/><path d="M16 90c2-20 16-30 32-30s30 10 32 30z" fill="#a9a9a3"/></svg>`
+  const [h, cy] = STRIP[p.photo] || [300, 0.4]
+  // рамка 4:5 при ширине 4 единицы: лента 5 кадров шире рамки в 5 раз
+  const bgH = 5 * 4 * (h / 900),
+    boxH = 5
+  const y = ((boxH / 2 - cy * bgH) / (boxH - bgH)) * 100
+  return `<span class="avatar face ${cls}" role="img" aria-label="${esc(p.name)}" style="background-image:url(${resourceRoot}portraits/gas/${p.photo});background-position:${mood * 25}% ${Math.max(0, Math.min(100, y)).toFixed(1)}%"></span>`
+}
+/** Лицо по подписи реплики («Лена», «Проректор»). Если человека с таким именем нет, возвращает пустую строку. */
+export const faceOf = (name, mood = 0, cls = '') => {
+  const p = PEOPLE.find((x) => x.name === name)
+  return p ? avatar(p, mood, cls) : ''
+}
 
 const ws = {
   tab: 'map',
@@ -303,6 +325,24 @@ const zoomAt = (z2, cx, cy) => {
 const viewStyle = () =>
   `transform:translate(${ws.view.x * 100}%,${ws.view.y * 100}%) scale(${ws.view.z});--z:${ws.view.z}`
 export const worldState = () => ws
+/** Камера: приблизить комнату, где идёт встреча, и вернуть общий вид. Меняем стиль уже нарисованной карты, чтобы работал переход. */
+const applyView = () => {
+  const el = document.querySelector('.mapin')
+  if (el) el.setAttribute('style', viewStyle())
+}
+export function focusPlace(id) {
+  const p = PLACES.find((x) => x.id === id)
+  if (!p) return
+  const z = 2,
+    cx = p.x / 100,
+    cy = p.y / 100
+  ws.view = clampView({ x: 0.5 - cx * z, y: 0.5 - cy * z, z })
+  applyView()
+}
+export function resetView() {
+  ws.view = { x: 0, y: 0, z: 1 }
+  applyView()
+}
 
 /** Обработка клика по кнопкам мира (data-w). Возвращает true, если клик был по миру: тогда нужно перерисовать. */
 export function worldClick(e) {
