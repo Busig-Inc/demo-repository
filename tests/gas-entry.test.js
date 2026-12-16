@@ -109,9 +109,9 @@ describe('как было на самом деле', () => {
 })
 
 describe('мир игры', () => {
-  it('8 мест, 8 людей, 12 слов', () => {
+  it('8 мест, 10 людей, 12 слов', () => {
     expect(PLACES).toHaveLength(8)
-    expect(PEOPLE).toHaveLength(8)
+    expect(PEOPLE).toHaveLength(10)
     expect(WORDS).toHaveLength(12)
   })
   it('у каждого места есть человек из списка и картинка', () => {

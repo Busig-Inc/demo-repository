@@ -1,4 +1,5 @@
 import { test, expect } from 'vitest'
+import { verdict } from '../gas-v3/verdict.js'
 import { initial, model, locks, costs, sum } from '../gas-v3/model.js'
 const deal = (overrides = {}) => ({
   ...initial(),
@@ -50,7 +51,8 @@ test('Открытие совместного предприятия и стои
   expect(locks(s, 'growth', 'major')).toEqual([])
   expect(model(s).price('abroad')).toBe(3400)
   expect(model({ ...s, visits: ['lawyer'] }).price('abroad')).toBe(3000)
-  expect(locks({ ...s, plan: [] }, 'plan', 'abroad')).toHaveLength(1)
+  // шаг 5: нет российской заявки; отдельно может не хватить денег после событий первого года
+  expect(locks({ ...s, plan: [] }, 'plan', 'abroad').filter((x) => x[0] === 5)).toHaveLength(1)
 })
 test('Для лицензии нужны проверка и защита', () => {
   const s = deal({ funds: ['science'], amount: {} })
@@ -83,4 +85,24 @@ test('Восемь кварталов сходятся с кассой', () => {
   const m = model(deal({ crisis: ['price', 'help'] }))
   expect(m.bank).toBe(m.cash + sum(m.reports.map((r) => r.income - r.expenses)))
   expect(m.reports[2].income - m.reports[2].sales).toBe(6000)
+})
+test('Выставка, грант и анализ открываются после нужных встреч', () => {
+  for (const [id, need] of [['expo', 'uni'], ['early', 'pavel'], ['check', 'lena']]) {
+    expect(locks(initial(), 'visits', id).length).toBeGreaterThan(0)
+    expect(locks({ ...initial(), visits: [need] }, 'visits', id)).toHaveLength(0)
+  }
+})
+test('Пропущенные встречи стоят денег, а статья сама партнёров не приводит', () => {
+  const skipped = model(deal())
+  const careful = model(deal({ visits: ['lena', 'uni', 'check'] }))
+  expect(skipped.events.map((e) => e.id)).toContain('filter')
+  expect(careful.events.map((e) => e.id)).not.toContain('filter')
+  expect(model(deal({ plan: ['talk'] })).known).toBe(false)
+})
+test('Без встреч с Леной и проректором сильного итога нет', () => {
+  for (const visits of [[], ['lena'], ['uni']]) {
+    const s = deal({ visits })
+    const r = verdict(model(s), s)
+    expect(r.level === 'Сильная стратегия').toBe(false)
+  }
 })
