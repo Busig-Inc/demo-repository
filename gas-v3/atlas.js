@@ -44,7 +44,7 @@ export const CASES = [
     date: 'Россия, начало 2000-х',
     st: 'active',
     go: 'Начать кейс',
-    text: 'Вы заведуете лабораторией в институте. Группа научилась очищать газ для производства микросхем, а денег на развитие нет. Покупатель газа Аркадий предлагает расширить производство. Вам решать, что делать с этой возможностью: оставить всё как есть, принять предложение или найти деньги самим.',
+    text: 'Вы заведуете лабораторией вуза. Группа научилась очищать газ для производства микросхем, а денег на развитие нет. Покупатель газа Аркадий предлагает расширить производство. Вам решать, что делать с этой возможностью: оставить всё как есть, принять предложение или найти деньги самим.',
   },
   {
     id: 'cn',
@@ -129,6 +129,13 @@ export const atlasZoom = (id) => {
 /** Экран «Карта мира» как в первой версии: карта на весь экран, плашка названия сверху, точки-квадраты, панель слева.
  *  Карту можно двигать и приближать. Кнопки: data-e="pt" data-id (выбрать точку), data-e="case" (начать открытый кейс),
  *  data-e="back", data-e="zoom" data-id="in|out|reset". */
+function saved() {
+  try {
+    return (JSON.parse(localStorage.getItem('afg.gas.v3') || '{}').page || 0) > 0
+  } catch {
+    return false
+  }
+}
 export function atlasHtml() {
   const c = CASES.find((x) => x.id === state.sel)
   const lock =
@@ -144,7 +151,7 @@ export function atlasHtml() {
 <div class="v1legend"><span><i class="m a"></i>Открыт</span><span><i class="m l"></i>Закрыт или скоро</span></div>
 <aside class="v1drawer" aria-live="polite"><span class="v1lbl lamp">${esc(c.country)} · ${state1}</span><h2>${esc(c.name)}</h2><p class="where">${esc(c.date || c.sub)}</p><p>${esc(c.text)}</p>${
     c.st === 'active'
-      ? `<button data-e="case" class="v1go">${esc(c.go)} →</button>`
+      ? `<button data-e="case" class="v1go">${esc(saved() ? 'Продолжить кейс' : c.go)} →</button>`
       : '<button class="v1go" disabled>Недоступно</button>'
   }</aside></div>`
 }

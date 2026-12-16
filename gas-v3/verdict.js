@@ -41,7 +41,7 @@ export const CRITERIA = [
     'rights',
     'Права и свобода',
     false,
-    'Права остаются у института, можно работать с разными партнёрами, режимы не раскрыты.',
+    'Права остаются у института, можно работать с разными партнёрами, улучшения и режимы остаются у лаборатории.',
     'Права не отчуждены, но есть ограничения.',
     'Права на технологию отданы.',
   ],
@@ -70,18 +70,30 @@ export const LEVELS = {
   dead: 'Тупик',
 }
 
-export function largestShare(m) {
-  const sources = ['sales', 'aid', 'development'].map((key) =>
-    sum(m.reports.map((r) => r[key] || 0)),
-  )
+export function largestShare(m, s) {
+  const reports = (key) => sum(m.reports.map((r) => r[key] || 0))
+  const fund = sum(m.reports.map((r) => r.fund || 0))
+  const money = s
+    ? [
+        s.funds.includes('grant') ? m.grant : 0,
+        s.funds.includes('orders') ? 4 * m.orderNet : 0,
+        reports('sales'),
+        reports('aid') - fund,
+        reports('development'),
+        m.license ? 8000 : 0,
+        m.transfer ? 30000 : 0,
+        s.crisis.includes('sell') ? 15000 : 0,
+      ]
+    : ['sales', 'aid', 'development'].map(reports)
+  const sources = money.map((x) => Math.max(0, x))
   const total = sum(sources)
   return total ? Math.round((100 * Math.max(...sources)) / total) : 0
 }
 
 export function verdict(m, s) {
   const reps = m.reports
-  const share = largestShare(m)
-  const gaps = reps.some((r) => r.bank < 0)
+  const share = largestShare(m, s)
+  const gaps = reps.some((r) => r.bank < 0) || m.pre.some((b) => b < 0)
   const months = m.burn > 0 ? m.bank / (m.burn / 3) : 99
   const leaked =
     (s.plan.includes('talk') || s.talk?.[1] === 2) && !m.protectedIP
@@ -89,9 +101,9 @@ export function verdict(m, s) {
     divers: !share || share > 70 ? 0 : share >= 50 ? 1 : 2,
     visible: s.plan.includes('talk') ? 2 : m.known ? 1 : 0,
     science: m.endScience >= 50 ? 2 : m.endScience >= 30 ? 1 : 0,
-    buffer: two(!gaps && m.bank >= 0, m.burn > 0 && months >= 6),
-    rights: m.transfer ? 0 : !m.exclusive && !m.shared && !leaked ? 2 : 1,
-    team: m.bank < 0 ? 0 : m.need > m.capacity ? 1 : 2,
+    buffer: two(!gaps && m.bank >= 0, m.burn > 0 ? months >= 6 && m.bank >= m.tail : m.bank >= m.tail),
+    rights: m.transfer ? 0 : !m.exclusive && !m.shared && !leaked && !m.improveLost ? 2 : 1,
+    team: m.bank < 0 ? 0 : m.run && m.need > m.capacity ? 1 : 2,
     impl: m.closed
       ? 1
       : m.run || m.license || m.transfer || m.joint
@@ -102,15 +114,8 @@ export function verdict(m, s) {
   }
   const total = sum(Object.values(v))
   const core = CRITERIA.filter((c) => c[2]).map((c) => v[c[0]])
-  // Тупик: денег на продолжение нет, или ни денег, ни результата.
-  const dead =
-    m.bank < 0 ||
-    (m.pure &&
-      !m.license &&
-      !m.transfer &&
-      !m.known &&
-      !s.plan.includes('next') &&
-      !s.crisis.includes('help'))
+  // Тупик: деньги на продолжение закончились. Положительная касса тему не закрывает.
+  const dead = m.bank < 0
   const moves = v.impl >= 1 || v.visible >= 1
   const level = dead
     ? LEVELS.dead
@@ -129,9 +134,7 @@ export function verdict(m, s) {
   const deadText = dead
     ? partner
       ? 'Денег на свою тему не осталось. Часть людей уходит, остальные работают по задачам компании.'
-      : m.bank < 0
-        ? 'Платежи превысили доступные средства. Институт закрывает тему.'
-        : 'Остаток в кассе есть, но у темы нет дальнейшего финансирования и внешних партнёров. Институт останавливает работу.'
+      : 'Платежи превысили доступные средства. Институт закрывает тему.'
     : ''
   const items = CRITERIA.map(([id, name, main, t2, t1, t0]) => ({
     id,
@@ -161,6 +164,7 @@ export function verdict(m, s) {
     'Остаток ' +
       Math.round(m.bank).toLocaleString('ru-RU') +
       ' $.' +
+      (m.tail ? ' Заём ещё не погашен: впереди платежи на ' + Math.round(m.tail).toLocaleString('ru-RU') + ' $.' : '') +
       (gaps
         ? ' Был кассовый разрыв.'
         : m.burn

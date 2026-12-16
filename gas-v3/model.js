@@ -21,6 +21,10 @@ export const initial = () => ({
   read: [],
   fork: '',
   asked: [],
+  guess: [],
+  meDone: false,
+  pick: {},
+  guessed: false,
 })
 export const visits = {
   lena: [
@@ -161,7 +165,7 @@ export const plans = {
   abroad: [
     'Международная заявка',
     3000,
-    'Открывает переговоры о совместном предприятии.',
+    'Нужна для совместного предприятия с иностранным партнёром, но одной заявки мало: нужны ещё контакты.',
   ],
   secret: ['Секрет производства', 200, 'Доступ к режимам только у команды.'],
   talk: [
@@ -188,7 +192,7 @@ export const plans = {
 export const growth = {
   major: [
     'Совместное предприятие · 51%',
-    'Клаус вкладывает 1 млн €. Лаборатория решает, когда остановить производство.',
+    'Иностранный партнёр вкладывает 1 млн €. Лаборатория решает, когда остановить производство.',
   ],
   minor: [
     'Совместное предприятие · 49%',
@@ -251,6 +255,7 @@ export function model(s) {
     ind = has('industry')
   const co = has('grant') && s.grant === 'applied' ? 1000 : 0
   const exclusive = (inv && !t('free')) || (ind && !t('open'))
+  const improveLost = ind && !t('improve')
   const shared = inv && !t('rights')
   const share = inv
     ? ((t('half') ? 50 : 35) -
@@ -295,7 +300,7 @@ export function model(s) {
   })
   const first = launch + (s.delay ? 1 : 0)
   const overhead =
-    (s.hire && !pure ? 1500 : 0) + (pure ? 0 : did('lena') ? 900 : 1200)
+    (s.hire && !pure ? 1500 : 0) + (pure ? 0 : did('lena') ? [900, 1000, 1200][s.pick?.lena ?? 0] : 1200)
   const loan = (q) => (q <= s.years * 4 ? debt : 0)
   const grantFree = (q) =>
     q >= start && q < start + 8 ? (grant - (s.amount.grant || 0)) / 8 : 0
@@ -356,15 +361,17 @@ export function model(s) {
           : 0,
     )
     const aid =
-      (p('next') && science >= 40 && q >= 3 ? 1000 : 0) +
+      (p('next') && rescue && q >= 3 ? 1000 : 0) +
       (a('help') && rescue && q === 3 ? 6000 : 0) +
       grantFree(time)
     const development = a('research') && q > 4 ? 2000 : 0
     const income = sales + aid + development
     const expenses = burn + loan(time) + (a('help') && !rescue ? 840 : 0)
     bank += income - expenses
-    return { q, sales, aid, development, income, expenses, bank }
+    return { q, sales, aid, development, income, expenses, bank, fund: grantFree(time) }
   })
+  const horizon = first + 11
+  const tail = has('loan') ? Math.max(0, s.years * 4 - horizon) * debt : 0
   const endScience = closed ? 100 : science
   const ending =
     bank < 0
@@ -387,6 +394,7 @@ export function model(s) {
     pure,
     exclusive,
     shared,
+    improveLost,
     share,
     volume,
     need,
@@ -420,6 +428,7 @@ export function model(s) {
     burn,
     reports,
     bank,
+    tail,
     endScience,
     ending,
     closed,
@@ -449,7 +458,7 @@ export function locks(s, group, key) {
       (key === 'loan' && s.funds.includes('inv')) ||
         (key === 'inv' && s.funds.includes('loan')),
       2,
-      'Заём и инвестор занимают одно место в смете',
+      'Заём и вложения Аркадия вместе взять нельзя',
     )
     block(
       key === 'inv' && s.fork === 'own',
@@ -483,7 +492,8 @@ export function locks(s, group, key) {
       'Публикации на паузе три года',
     )
     block(key === 'buyers' && m.exclusive, 3, 'Продажи ограничены договором')
-    block(key === 'next' && m.science < 40, 4, 'Нужно 40% времени на науку')
+    block(key === 'next' && !m.rescue, 4, 'Фонд не одобрит заявку: науке нужно 40% времени (30%, если заявку подготовили с Павлом или в грантовом отделе)')
+    block(key === 'reserve' && m.pure, 2, 'Доплат нет: резерв формируется из доплат от продаж')
     if (m.price(key)) lack(m.price(key), m.free, 4)
   }
   if (group === 'growth') {
@@ -493,16 +503,16 @@ export function locks(s, group, key) {
       block(m.shared, 3, 'Нет согласия совладельца прав')
     }
     if (joint) {
-      block(m.pure, 2, 'Нет производства')
+      block(m.pure, 2, 'Нет производства: совместное предприятие создают вокруг действующей установки')
       block(!s.plan.includes('abroad'), 5, 'Нет международной заявки')
-      block(!m.known, 5, 'Нет контактов или выступления')
+      block(!m.known, 5, 'Партнёр о вас пока не знает: нужны выставка, доклад или список покупателей')
     }
     if (['license', 'transfer'].includes(key)) {
       block(!m.protectedIP, 5, 'Не подготовлена защита')
       block(!s.visits.includes('check'), 1, 'Нет независимого анализа')
     }
     if (key === 'self') {
-      block(m.pure, 2, 'Нет первой установки')
+      block(m.pure, 2, 'Для второй секции сначала нужна промышленная линия. Опытная установка продолжает работать в лаборатории')
       lack(10000, m.scale, 5)
     }
   }

@@ -142,13 +142,17 @@ ${errors.consent ? `<small class="hint warn cerr" role="alert">${errors.consent}
     }
     if (step === 1 && !atlasDone) {
       root.classList.add('bleed')
-      root.innerHTML = atlasHtml()
+      root.innerHTML =
+        atlasHtml() +
+        (onboarded()
+          ? '<button data-e="skip" class="link skipatlas">Пропустить знакомство</button>'
+          : '')
       return
     }
     if (step === total) {
       root.innerHTML = `<header class="whead"><strong>Мир игры</strong>${worldTabs()}<div class="progress">Шаг ${step} из ${total}${bars(step, total)}</div></header>
  <main class="wmain">${worldBody()}</main>
- <footer><button data-e="back" class="quiet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m7-7-7 7 7 7"/></svg>${E.nav.back}</button><span class="wcount">Осмотрено ${worldSeen()} из ${worldTotal}</span><button data-e="next" class="primary">${E.nav.start}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></button></footer>`
+ <footer><button data-e="back" class="quiet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m7-7-7 7 7 7"/></svg>${E.nav.back}</button><span class="wcount">Осмотрено отделов: ${worldSeen()} из ${worldTotal}</span><button data-e="next" class="primary">${E.nav.start}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></button></footer>`
       return
     }
     const s = E.steps[step - 1]
