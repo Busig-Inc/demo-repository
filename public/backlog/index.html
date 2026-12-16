@@ -378,6 +378,8 @@ var mode='claude',isLocal=false,SEEDST={"u01": {"accept": "Игрок прохо
 var me=store('me')||'',ADMIN='Даниил Щедрин',editorUnlocked=false,sharedRequired=true;
 // Legacy local copies use this hash; the shared board authenticates on the server.
 var EDITOR_PIN_HASH='fe2592b42a727e977f055947385b709cc82b16b9a87f88c6abf3900d65d0cdc3';
+// История изменений видна редактору и участникам команды, гостям не показывается.
+function isTeam(){return PEOPLE.some(function(p){return p[0]===me})}
 function canEdit(){return me===ADMIN&&editorUnlocked&&(!sharedRequired||(db&&db.__shared&&db.online&&db.hasSession))}
 function requireEdit(){if(canEdit())return true;toast('Для редактирования войдите как Даниил по паролю.');return false}
 function applyPermissions(root,modal){
@@ -566,13 +568,14 @@ function vHome(){
   h+=doing.length?'<ul class="list">'+doing.slice(0,8).map(function(t){return row(t,'<span class="sub num">'+fmt(num(t.plan))+' ч</span>')}).join('')+'</ul>':'<div class="empty">Пока ничего не взято в работу. Перетащите карточку на канбане или нажмите стрелку на ней.</div>';
   h+='</section></div><div class="grid g2" style="margin-top:14px"><section class="panel"><h2>'+ic('date')+' Контрольные точки</h2>';
   MS.forEach(function(m){var a=all.filter(function(t){return t.ms===m[0]});h+='<div style="margin-top:12px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>'+esc(m[1]+'. '+m[2])+'</b><span class="cap muted">'+esc(m[4])+'</span></div><div class="bar"><i style="width:'+pctH(a)+'%"></i></div><div class="cap muted">'+a.length+' задач · '+fmt(sum(a,'plan'))+' ч · готово '+progressText(a)+'</div></div>'});
-  h+='</section><div style="display:grid;gap:14px;align-content:start"><section class="panel"><h2>'+ic('events')+' Последние изменения</h2><div class="log">';
-  h+=logs.length?logs.slice(0,10).map(function(l){return '<div><time>'+ago(l.ts)+'</time><span><b>'+esc(l.who)+'</b> · '+(l.code?'<span class="num">'+esc(l.code)+'</span> ':'')+esc(l.text)+'</span></div>'}).join(''):'<div class="muted cap">Изменений пока нет. Здесь появится, кто и что поменял.</div>';
+  h+='</section><div style="display:grid;gap:14px;align-content:start">';
+  if(isTeam()){h+='<section class="panel"><h2>'+ic('events')+' Последние изменения</h2><div class="log">';
+  h+=logs.length?logs.slice(0,10).map(function(l){return '<div><time>'+ago(l.ts)+'</time><span><b>'+esc(l.who)+'</b> · '+(l.code?'<span class="num">'+esc(l.code)+'</span> ':'')+esc(l.text)+'</span></div>'}).join(''):'<div class="muted cap">Изменений пока нет. Здесь появится, кто и что поменял.</div>';h+='</div></section>';}
   var q=[];var c14=all.filter(function(t){return t.code==='1.4'})[0];if(c14&&c14.status!=='done')q.push('Какой кейс берём в первую миссию? Задача 1.4 ещё не закрыта.');
   MS.forEach(function(m){if(!m[3]&&m[0]!=='k6'&&m[0]!=='k0')q.push('Дата для «'+m[2]+'» не установлена: '+m[4]+'.')});
   var ns=all.filter(function(t){return !storiesOf(t).length&&t.stage!==10}).length;if(ns)q.push('Задач без истории: '+ns+'. Свяжите их с историей или уберите.');
   q.push('Часы в бэклоге предложены ассистентом. Команде нужно подтвердить или поправить оценки.');
-  h+='</div></section><section class="panel"><h2>'+ic('help')+' Нужно решить</h2><ul class="list" style="padding-left:18px;list-style:disc">'+q.map(function(x){return '<li class="cap" style="padding:3px 0">'+esc(x)+'</li>'}).join('')+'</ul></section><section class="panel"><h2>Приоритеты MoSCoW</h2><div class="cap muted">Обязательно: без этого нет первой версии или приёмки. Предложение, обсудите на встрече.</div>'+PRIO.map(function(p){var a=all.filter(function(t){return prioOf(t)===p[0]});return '<div style="display:flex;justify-content:space-between;padding:4px 0"><span><span class="tag pr-'+p[0]+'">'+p[0]+'</span> '+p[1]+'</span><span class="num muted">'+a.length+' задач · '+fmt(sum(a,'plan'))+' ч</span></div>'}).join('')+'</section><section class="paper"><span class="lbl">Угрозы из пентабазиса</span><ul>'+RISKS.map(function(r){return '<li>'+esc(r)+'</li>'}).join('')+'</ul></section></div></div>';
+  h+='<section class="panel"><h2>'+ic('help')+' Нужно решить</h2><ul class="list" style="padding-left:18px;list-style:disc">'+q.map(function(x){return '<li class="cap" style="padding:3px 0">'+esc(x)+'</li>'}).join('')+'</ul></section><section class="panel"><h2>Приоритеты MoSCoW</h2><div class="cap muted">Обязательно: без этого нет первой версии или приёмки. Предложение, обсудите на встрече.</div>'+PRIO.map(function(p){var a=all.filter(function(t){return prioOf(t)===p[0]});return '<div style="display:flex;justify-content:space-between;padding:4px 0"><span><span class="tag pr-'+p[0]+'">'+p[0]+'</span> '+p[1]+'</span><span class="num muted">'+a.length+' задач · '+fmt(sum(a,'plan'))+' ч</span></div>'}).join('')+'</section><section class="paper"><span class="lbl">Угрозы из пентабазиса</span><ul>'+RISKS.map(function(r){return '<li>'+esc(r)+'</li>'}).join('')+'</ul></section></div></div>';
   return h;
 }
 
@@ -761,7 +764,7 @@ function openModal(id,defs){
   '<div class="sec"><span class="lbl">Результат</span><textarea id="mRes" rows="2" style="width:100%" placeholder="По чему видно, что задача готова">'+esc(t.result)+'</textarea></div>'+
   '<div class="sec"><span class="lbl">Заметка</span><textarea id="mNote" rows="3" style="width:100%" placeholder="Контекст, ссылки, договорённости">'+esc(t.note||'')+'</textarea></div>'+
   (isNew?'':'<div class="sec">'+timeBox(t)+'</div>')+
-  (hist.length?'<div class="sec"><div class="hist"><span class="lbl">История</span>'+hist.map(function(l){return '<div>'+ago(l.ts)+' · '+esc(l.who)+': '+esc(l.text)+'</div>'}).join('')+'</div></div>':'')+
+  (hist.length&&isTeam()?'<div class="sec"><div class="hist"><span class="lbl">История</span>'+hist.map(function(l){return '<div>'+ago(l.ts)+' · '+esc(l.who)+': '+esc(l.text)+'</div>'}).join('')+'</div></div>':'')+
   '<footer style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><div>'+(isNew?'':'<button class="btn" id="mDel">Удалить</button>')+'</div><div style="display:flex;gap:8px"><button class="btn" id="mCancel2">Отмена</button><button class="btn main" id="mSave">Сохранить</button></div></footer></div></div>';
   $('#mName').focus();
   $('#mCancel').onclick=closeModal;$('#mCancel2').onclick=closeModal;$('#mbg').onclick=function(e){if(e.target.id==='mbg')closeModal()};
