@@ -51,11 +51,22 @@ describe('вступление', () => {
 })
 
 describe('итог лаборатории', () => {
-  it('только исследования без контактов: тупик', () => {
+  it('только исследования без контактов: касса положительная, тема не закрыта', () => {
     const s = state({ funds: ['science'] })
     const v = verdict(model(s), s)
+    expect(v.dead).toBe(false)
+    expect(v.level).not.toBe(LEVELS.dead)
+  })
+  it('только исследования с отрицательной кассой: тема закрыта', () => {
+    const s = state({ funds: ['science'] })
+    const v = verdict({ ...model(s), bank: -1 }, s)
     expect(v.level).toBe(LEVELS.dead)
     expect(v.ending).toBe('Исследование остановлено')
+  })
+  it('заём на пять лет оставляет хвост платежей', () => {
+    const s = state({ funds: ['loan'], amount: { loan: 6000 }, years: 5, terms: [] })
+    expect(model(s).tail).toBeGreaterThan(0)
+    expect(model({ ...s, years: 2 }).tail).toBe(0)
   })
   it('семь показателей и оценка от 0 до 2', () => {
     const s = state({ funds: ['science'], visits: ['expo'] })
