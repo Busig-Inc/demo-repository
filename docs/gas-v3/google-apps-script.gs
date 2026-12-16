@@ -23,11 +23,37 @@ function sheet_() {
   return sh
 }
 
+const LIVE = 'Ход игры'
+const LIVE_HEAD = ['id игрока', 'время', 'группа', 'имя', 'шаг', 'название шага', 'деньги', 'данные (JSON)']
+function live_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet()
+  let sh = ss.getSheetByName(LIVE)
+  if (!sh) {
+    sh = ss.insertSheet(LIVE)
+    sh.appendRow(LIVE_HEAD)
+    sh.setFrozenRows(1)
+  }
+  return sh
+}
+const safe_ = (value) => (typeof value === 'string' && /^[\s]*[=+@-]/.test(value) ? "'" + value : value)
+function saveProgress_(p) {
+  const row = [p.player.id, p.at, p.player.group, p.player.name, p.step, p.stepName, p.balance, JSON.stringify(p)].map(safe_)
+  const sh = live_()
+  const ids = sh.getRange(1, 1, Math.max(1, sh.getLastRow()), 1).getValues().map((x) => x[0])
+  const at = ids.indexOf(p.player.id)
+  if (at > 0) sh.getRange(at + 1, 1, 1, row.length).setValues([row])
+  else sh.appendRow(row)
+}
+
 function doPost(e) {
   const lock = LockService.getScriptLock()
   lock.waitLock(20000)
   try {
     const p = JSON.parse(e.postData.contents)
+    if (p.kind === 'progress') {
+      saveProgress_(p)
+      return ContentService.createTextOutput('ok')
+    }
     const sc = p.scores || {}
     const r = p.reflection || {}
     const d = p.decisions || []
@@ -71,5 +97,15 @@ function doGet(e) {
       reflection: { prices: r[23], weak: r[24], second: r[25], keep: r[26] },
       raw: (() => { try { return JSON.parse(r[27]) } catch (_) { return {} } })(),
     }))
+  live_()
+    .getDataRange()
+    .getValues()
+    .slice(1)
+    .filter((r) => !q.group || String(r[2]).toUpperCase() === String(q.group).toUpperCase())
+    .forEach((r) => {
+      try {
+        out.push(JSON.parse(r[7]))
+      } catch (_) {}
+    })
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON)
 }
