@@ -157,12 +157,15 @@ export function verdict(m, s) {
     update('rights', 'Договор заранее не согласовали у проректора: кто чем владеет, до конца не ясно.')
   update(
     'divers',
-    share
-      ? 'Крупнейший источник даёт ' +
+    (m.pure ? '' : 'Источников на установку — ' + s.funds.length + '. Разовые вложения в установку и заём не считаются текущим доходом. ') +
+    (share
+      ? (m.run && m.reports.some((r) => r.sales) && m.reports.every((r) => r.income === r.sales)
+          ? 'После кризиса 100% текущих поступлений дали продажи газа. '
+          : '') + 'Крупнейший источник в оценке даёт ' +
           share +
           '% поступлений.' +
           (share > 70 ? ' Его потеря ставит работу под угрозу.' : '')
-      : 'За два года новых поступлений нет.',
+      : 'За два года новых поступлений нет.'),
   )
   update(
     'science',
@@ -178,7 +181,7 @@ export function verdict(m, s) {
         ? ' Был кассовый разрыв.'
         : m.burn
           ? ''
-          : ' Регулярных расходов нет.'),
+          : m.reports.at(-1).expenses ? '' : ' Регулярных расходов нет.'),
   )
   return {
     level,
@@ -208,7 +211,7 @@ export function verdictHtml(r) {
     r.items
       .map(
         (i) =>
-          `<div class="row"><span>${esc(i.name)}${i.main ? ' *' : ''}</span><strong title="${esc(i.text)}">${lamp(i.score)}</strong></div>`,
+          `<div class="row"><span>${esc(i.name)}${i.main ? ' *' : ''}</span><strong aria-label="${i.score} из 2" title="${esc(i.text)}">${lamp(i.score)}</strong></div>`,
       )
       .join('') +
     `<p class="note">* основные показатели. Единственного верного ответа нет: сильная стратегия учитывает несколько вещей сразу.</p></section>` +

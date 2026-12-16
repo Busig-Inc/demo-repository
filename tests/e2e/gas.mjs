@@ -1,118 +1,301 @@
 import { createRequire } from 'node:module'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { TALK } from '../../gas-v3/prologue.js'
+import { CASE } from '../../gas-v3/real.js'
+import { model } from '../../gas-v3/model.js'
+import { verdict } from '../../gas-v3/verdict.js'
 const { chromium } = createRequire(import.meta.url)('playwright')
-const browser = await chromium.launch(
-  process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {},
-)
+const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {})
 const base = process.env.BASE || 'http://127.0.0.1:4173/'
-const routes = [
-  [
-    'Совместное предприятие',
-    'visits:check visits:uni next ask:0 ask:1 note close next ask:0 ask:1 note close',
-    'funds:inv next terms:rights terms:free next next plan:patent plan:abroad plan:buyers plan:reserve next growth:major next crisis:market crisis:price',
-  ],
-  [
-    'Исследования',
-    'rush:yes next visits:pavel next ask:0 ask:1 note close',
-    'funds:science next next next plan:reserve next next crisis:none next page:8',
-  ],
-  [
-    'Лицензия',
-    'visits:check next ask:0 ask:1 note close',
-    'funds:loan next years:5 delay next work:7 next plan:secret next growth:license next crisis:help',
-  ],
-  [
-    'Партнёр',
-    'visits:expo next ask:0 ask:1 note close',
-    'funds:industry next terms:publish terms:open next work:7 next plan:talk next growth:self next crisis:stop',
-  ],
-  [
-    'Грант и заказы',
-    'visits:early next ask:0 ask:1 note close',
-    'funds:grant funds:orders next grant:world sheet:1 orders:small next hire next next next crisis:sell',
-  ],
-  [
-    'Продажа прав',
-    'visits:check next ask:0 ask:1 note close',
-    'funds:science next next next plan:secret next growth:transfer next crisis:help',
-  ],
-]
-try {
-  for (const [name, prep, route] of routes) {
-    const p = await browser.newPage({ viewport: { width: 1280, height: 800 } })
-    const errors = []
-    p.on('pageerror', (e) => errors.push(e.message))
-    p.on('response', (r) => {
-      if (r.status() >= 400) errors.push(r.url())
-    })
-    p.setDefaultTimeout(4000)
-    await p.addInitScript(() => {
-      localStorage.setItem(
-        'afg.player',
-        JSON.stringify({ id: 'test', name: 'Тест', group: '', at: '' }),
+const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+page.setDefaultTimeout(4500)
+const errors = []
+page.on('pageerror', (e) => errors.push(e.message))
+page.on('response', (r) => { if (r.status() >= 400) errors.push(r.url()) })
+page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
+await page.route('**/*', (route) => route.request().method() === 'POST' ? route.fulfill({ status: 204 }) : route.continue())
+
+const button = (a) => page.locator(`[data-a="${a}"]:visible`).first()
+const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('afg.gas.v3')))
+const restore = async (s) => {
+  await page.evaluate((s) => localStorage.setItem('afg.gas.v3', JSON.stringify(s)), s)
+  await page.reload()
+}
+// Разветвления проходят через кнопки игры. Снимки состояния используются только на общих развилках.
+async function play(actions) {
+  await page.evaluate((list) => {
+    for (const action of list) {
+      const area = document.querySelector('dialog[open]') || document
+      const b = [...area.querySelectorAll('button[data-a]')].find(
+        (b) => b.dataset.a === action && b.getClientRects().length,
       )
-      localStorage.setItem('afg.onboarded', '1')
-    })
-    await p.goto(new URL('gas-v3/', base).href)
-    const run = async (str) => {
-      for (const a of str.split(' ')) {
-        if (a.startsWith('visits:')) {
-          const place = {
-            check: 'analysis',
-            uni: 'admin',
-            pavel: 'lab',
-            early: 'fund',
-            expo: 'expo',
-          }[a.split(':')[1]]
-          await p.locator('[data-w="place:' + place + '"]').click()
-        }
-        await p
-          .locator('[data-a="' + a + '"]:visible')
-          .first()
-          .click()
-        if (a.startsWith('ask:')) await p.locator('[data-a=resume]').click()
-        if (a === 'next') {
-          const transition = p.locator(
-            'dialog[open] [data-a="page:5"],dialog[open] [data-a="page:7"]',
-          )
-          if (await transition.count()) await transition.click()
-        }
-        assert.equal(
-          await p.evaluate(
-            () =>
-              document.querySelector('main').scrollWidth >
-              document.querySelector('main').clientWidth,
-          ),
-          false,
-          a,
-        )
+      if (!b || b.disabled) throw Error(action + ' недоступно · ' + area.innerText?.slice(-170))
+      b.click()
+      for (const el of document.querySelectorAll('main,footer,dialog[open]')) {
+        if (el.scrollWidth > el.clientWidth + 1) throw Error(action + ' · переполнение ' + el.tagName)
       }
     }
-    // вступление: разговор с Аркадием. Поспешное согласие даёт 4 дня на подготовку.
-    const rushed = prep.startsWith('rush:yes')
-    await run('tin')
-    await run(
-      rushed ? 'talk:0 talk:1 talk:1 next' : 'talk:0 talk:0 talk:0 next',
-    )
-    const rest = rushed ? prep.replace('rush:yes next ', '') : prep
-    await run(rest + ' next line:2 line:0 line:1 line:3 ' + route)
-    if (!route.endsWith('page:8')) await run('next')
-    await run('next sheet:1 detail:6 close next')
-    await p.reload()
-    assert.equal(await p.innerText('h1'), 'Итоги лаборатории')
-    await run('next')
-    assert.equal(await p.innerText('h1'), 'Сравнение с историей')
-    await run(Array(8).fill('hp:1').join(' '))
-    assert.equal(await p.locator('textarea').count(), 4)
-    await run('refl:send')
-    await p.getByText('Напишите хотя бы один ответ.').waitFor()
-    await p.locator('textarea').first().fill('Проверить риски')
-    await run('next sheet:1 restart reset')
-    assert.equal(await p.locator('h1').textContent(), 'Особочистый газ')
-    assert.deepEqual(errors, [])
-    await p.close()
-    console.log('OK', name)
+  }, actions.split(' ').filter(Boolean))
+  assert.deepEqual(errors, [])
+}
+async function questions() {
+  const keys = await page.locator('[data-a^="qa:"]').evaluateAll((els) => els.map((b) => b.dataset.a))
+  await play(keys.join(' '))
+}
+async function prepare(ids, pick = 0) {
+  await play('view:list ' + ids.map((key) => 'visits:' + key).join(' '))
+  for (const id of ids) {
+    await play('next ask:0 ask:1 ' + (id === 'lena' ? 'pickopt:' + pick : '') + ' note close')
   }
+  assert.deepEqual((await state()).done, ids)
+  await play('next')
+  await questions()
+}
+const production = 'Собственное производство'
+const joint = 'Совместное предприятие'
+const science = 'Время для исследований'
+const dead = 'Лаборатория распадается и переоформляется в R&D-отдел компании'
+const matrix = [
+  ['inv industry', 3870, production, { obstacle: 'wait', inv: 'terms:free', industry: 'terms:open', work: 5 }],
+  ['loan', 9240, production],
+  ['loan', 40, production, { growth: 'self' }],
+  ['loan', 18576, 'Лаборатория на роялти', { plan: 'secret', growth: 'license' }],
+  ['loan', 39040, 'Технология у партнёра', { plan: 'secret', growth: 'transfer' }],
+  ['loan', 5384, joint, { plan: 'patent abroad', growth: 'major' }],
+  ['loan', 8624, joint, { plan: 'patent abroad', growth: 'minor' }],
+  ['loan', 19740, production, { plan: 'buyers', crisis: 'market' }],
+  ['loan', 15240, production, { crisis: 'help' }],
+  ['loan', 15544, production, { crisis: 'price' }],
+  ['industry', 28500, 'Выход из бизнеса', { plan: 'patent', crisis: 'sell' }],
+  ['grant orders', 19800, production, { plan: 'talk next', crisis: 'research' }],
+  ['science', 300, science],
+  ['inv', 390, science, { inv: 'terms:rights terms:free', crisis: 'stop' }],
+  ['inv', -5550, dead],
+  ['inv', -3342, dead, { crisis: 'price' }],
+  ['inv', 450, production, { crisis: 'help' }],
+]
+function choices(group, keys) {
+  return keys ? keys.split(' ').map((k) => group + ':' + k).join(' ') : ''
+}
+async function route(sources, bank, ending, opts = {}) {
+  const pure = sources === 'science'
+  await play(choices('funds', sources) + ' next')
+  await questions()
+  await play('next')
+  if (!pure) {
+    await play('obstacle:' + (opts.obstacle || 'teach'))
+    for (const k of sources.split(' ')) {
+      assert.match(await button('next').innerText(), /следующему договору/)
+      await play('next')
+      assert.equal((await state()).contractView.current, k)
+      if (opts[k]) await play(opts[k])
+    }
+  }
+  await play('next')
+  assert.equal((await state()).page, 4)
+  await questions()
+  await play('next ' + (pure ? '' : 'work:' + (opts.work || 3)) + (opts.hire ? ' hire' : '') + ' next page:5')
+  await questions()
+  await play('next ' + choices('plan', opts.plan) + ' next')
+  await questions()
+  await play('next growth:' + (opts.growth || 'stay') + ' next page:7')
+  await questions()
+  await play('next ' + choices('crisis', opts.crisis || 'none') + ' next' + (opts.crisis ? '' : ' page:8'))
+  const s = await state()
+  const m = model(s)
+  assert.equal(s.page, 8)
+  assert.equal(await page.innerText('h1'), ending || verdict(m, s).ending)
+  await play('reports')
+  assert.equal(await page.locator('dialog tbody tr').count(), 8)
+  await play('close next next')
+  for (let i = 1; i <= 7; i++) await play('detail:' + i + ' close')
+  await play('next')
+  const rows = await page.locator('main .row.total').first().locator('..').locator('.row strong').allTextContents()
+  const dollars = rows.map((r) => Number(r.replace('−', '-').replace(/[\s$]/g, '')))
+  const shown = dollars.pop()
+  assert.equal(shown, bank ?? Math.round(m.bank), sources + ' ' + JSON.stringify(opts))
+  assert.equal(dollars.reduce((a, b) => a + b, 0), shown)
+  if (await button('gap').count()) await play('gap close')
+  await play('next')
+  assert.equal(await page.locator('.verdict .row').count(), 7)
+  if (bank === 3870) {
+    const file = page.waitForEvent('download')
+    await play('refl:file')
+    const result = JSON.parse(await readFile(await (await file).path(), 'utf8'))
+    assert.equal(result.total, 9)
+    assert.equal(result.decisions.length, 7)
+    assert.equal(Object.keys(result.scores).length, 7)
+  }
+  await play('next ' + 'next '.repeat(CASE.length))
+  assert.equal(await page.locator('textarea').count(), 2)
+  await play('refl:send')
+  assert.match(await page.innerText('main'), /Напишите хотя бы один ответ/)
+  await page.locator('textarea').first().fill('Проверить риски')
+  await play('refl:send next')
+  assert.equal((await state()).page, 12)
+  await page.reload()
+  assert.match(await page.innerText('h1'), /Вы прошли кейс/)
+  await play('restart reset')
+  assert.equal((await state()).page, 0)
+  assert.deepEqual((await state()).funds, [])
+  assert.equal(await page.evaluate(() => localStorage.getItem('afg.reflection')), null)
+  console.log('OK', sources, shown, verdict(m, s).ending)
+}
+
+try {
+  await page.goto(base)
+  const entry = (k) => page.locator('[data-e="' + k + '"]').click()
+  await entry('login')
+  assert.equal(await page.locator('.warn').count(), 2)
+  await page.fill('[name=name]', 'Тест')
+  await page.check('[name=consent]')
+  await entry('login')
+  await page.locator('[data-id="insulin"]').click()
+  assert.ok(await page.locator('.v1drawer button').isDisabled())
+  await page.locator('[data-id="gas"]').click()
+  await entry('case')
+  for (let i = 0; i < 4; i++) await entry('next')
+  const intro = await state()
+  for (const [a] of TALK[0][1].entries()) {
+    for (const [b] of TALK[1][1].entries()) {
+      for (const [c] of TALK[2][1].entries()) {
+        if (a === 2 && (b || c)) continue
+        await restore(intro)
+        await play('medone tin talk:' + a + (a === 2 ? '' : ' talk:' + b + ' talk:' + c) + ' next')
+        assert.equal(model(await state()).days, c ? 4 : 10)
+      }
+    }
+  }
+  await play('next next next next next next next page:5 next next next next page:7 next crisis:none next page:8')
+  assert.equal((await state()).page, 8)
+  await restore(intro)
+  await play('medone tin talk:0 talk:0 talk:0 next')
+  const prep = await state()
+  await prepare(['pavel', 'early', 'lawyer'])
+  await play('fork:own guess:bank guessdone funds:loan')
+  const cash = page.locator('[data-cash=loan]')
+  for (const value of ['60.00', '60,00', '-6000', '6e3', '6000abc', '5999', '6001', '0', '6 000', '6\u00a0000', '6\u202f000']) {
+    await cash.fill(value)
+    const valid = value.replace(/\s/g, '') === '6000'
+    assert.equal(await button('next').isEnabled(), valid, value)
+    assert.equal(await cash.inputValue(), value)
+    if (!valid) assert.notEqual((await state()).amount.loan, 6000)
+  }
+  await play('next next')
+  const equip = button('obstacle:equip')
+  await equip.focus()
+  await page.keyboard.press('Enter')
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.a), 'obstacle:equip')
+  await page.keyboard.press('Tab')
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.a), 'obstacle:wait')
+  await page.keyboard.press('Shift+Tab')
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.a), 'obstacle:equip')
+  await play('next years:5 delay')
+  await page.reload()
+  assert.equal(await page.locator('[data-document]:visible').getAttribute('data-document'), 'loan')
+  assert.equal((await state()).years, 5)
+  assert.equal((await state()).delay, true)
+  assert.match(await page.innerText('main'), /405/)
+  await play('next back')
+  assert.equal((await state()).contractView.current, 'loan')
+  for (const pick of [1, 2, 0]) {
+    await restore(prep)
+    await prepare(['uni', 'expo', 'lena', 'check'], pick)
+  }
+  await play('fork:arkady guess:bank guessdone')
+  const checkpoint = await state()
+  await play('funds:inv funds:industry')
+  for (const [value, valid] of [['2999', false], ['3000', true], ['4200', true], ['4201', false]]) {
+    await page.locator('[data-cash=inv]').fill(value)
+    assert.equal(await button('next').isEnabled(), valid)
+  }
+  await restore(checkpoint)
+  await play('funds:inv funds:industry next next obstacle:teach next next next')
+  assert.match(await page.innerText('dialog'), /противоречат/)
+  await play('close back funds:industry funds:orders next next')
+  assert.equal((await state()).contractView.current, 'orders')
+  await restore(prep)
+  await play('agenda visits:pavel visits:early task:early')
+  assert.match(await page.innerText('dialog'), /Сначала другая встреча/)
+  await play('task:pavel ask:0 note close')
+  assert.deepEqual((await state()).done, ['pavel'])
+  await restore(checkpoint)
+  await play('funds:loan next next obstacle:teach next next next work:3 next page:5 next plan:secret back work:3 next page:5')
+  assert.deepEqual((await state()).plan, ['secret'])
+  await play('back work:7')
+  assert.deepEqual((await state()).plan, [])
+  for (const row of matrix) {
+    await restore(checkpoint)
+    await route(...row)
+  }
+  await restore(checkpoint)
+  await route('loan', null, 'Исследование остановлено', { work: 3, hire: true })
+  const funds = ['inv', 'industry', 'grant', 'loan', 'orders']
+  for (const first of funds) {
+    for (const second of funds) {
+      if (first === second || [first, second].sort().join() === 'inv,loan') continue
+      await restore(checkpoint)
+      await route(first + ' ' + second, null, null, {
+        inv: 'terms:free terms:half',
+        industry: 'terms:open terms:publish',
+        orders: 'orders:small',
+        loan: 'years:5 delay',
+        grant: 'grant:world',
+        work: 7,
+        hire: true,
+        obstacle: 'equip',
+        crisis: 'help',
+      })
+    }
+  }
+  const responses = ['price', 'market', 'help', 'research', 'stop', 'sell']
+  for (const [i, a] of responses.entries()) {
+    for (const b of responses.slice(i + 1)) {
+      if (['stop', 'sell'].includes(b) && ['price', 'market', 'stop'].includes(a)) continue
+      await restore(checkpoint)
+      await route('loan', null, null, { plan: 'buyers reserve', crisis: a + ' ' + b })
+    }
+  }
+  await restore(prep)
+  await prepare(['pavel', 'early'])
+  await play('fork:own guess:grant guessdone')
+  await route('grant loan', null, null, { grant: 'grant:applied', work: 5 })
+  for (const [width, height] of [[320, 568], [360, 740], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    await restore(prep)
+    assert.ok(await button('visits:pavel').isVisible())
+    await page.locator('.scroll-cue').click()
+    await page.waitForFunction(() => document.querySelector('main').scrollTop > 0)
+    await button('view:map').click()
+    assert.equal(await page.locator('.pin span:visible').count(), 0)
+    await page.locator('[data-w="place:lab"]').click()
+    await button('visits:pavel').click()
+    assert.deepEqual((await state()).visits, ['pavel'])
+    await restore(checkpoint)
+    await button('funds:loan').click()
+    const layout = await page.evaluate(() => {
+      const main = document.querySelector('main')
+      const table = main.querySelector('.table-scroll')
+      table.scrollLeft = 240
+      return {
+        fits: main.scrollWidth <= main.clientWidth + 1,
+        prices: [...main.querySelectorAll('.estimate strong')].every((el) => el.getBoundingClientRect().right <= innerWidth),
+        table: table.scrollLeft > 0 && Math.abs(table.querySelector('th').getBoundingClientRect().left - table.getBoundingClientRect().left) < 2,
+      }
+    })
+    assert.deepEqual(layout, { fits: true, prices: true, table: true })
+    await play('next next obstacle:teach next years:5 delay')
+    await page.reload()
+    assert.ok(await button('years:5').isVisible())
+    await play('next next')
+    assert.ok(await button('work:7').isVisible())
+    console.log('Mobile OK', width, height)
+  }
+  assert.deepEqual(errors, [])
+} catch (err) {
+  console.error((await state())?.page, await page.locator('body').innerText().then((s) => s.slice(-600)), errors)
+  throw err
 } finally {
   await browser.close()
 }

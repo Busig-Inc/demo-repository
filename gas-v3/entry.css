@@ -953,23 +953,6 @@ header .wtabs {
 .planning .pin:focus-visible {
   outline: 3px solid var(--green);
 }
-.visits-access:not(:focus-within) {
-  position: absolute;
-  clip-path: inset(50%);
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-}
-.visits-access:focus-within {
-  position: absolute;
-  inset: 15% 20%;
-  z-index: 10;
-  background: var(--paper);
-  padding: 20px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
 header .player {
   max-width: 110px;
   white-space: nowrap;
@@ -1212,76 +1195,26 @@ header .player b {
 }
 
 /* ===== Экран карты внутри игры: на всю рабочую область, фон белый, без рамок ===== */
-main:has(.wmap > .mapimg) {
-  padding: 0;
-  overflow: hidden;
-  background: #fefefe;
-  position: relative;
+.planning article { padding-bottom: 18px }
+.planning .preparation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 18px;
+  max-width: 1000px;
+  margin: auto;
 }
-main:has(.wmap > .mapimg) > article {
-  max-width: none;
-  height: 100%;
-  padding: 0;
-  position: relative;
-}
-main:has(.wmap > .mapimg) .world {
-  height: 100%;
-  padding: 0;
-  display: block;
-}
-main:has(.wmap > .mapimg) .wmap {
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-main:has(.wmap > .mapimg) .mapimg {
-  height: auto;
-  width: min(100%, calc((100dvh - 134px) * 1672 / 941));
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  overflow: hidden;
-}
-main:has(.wmap > .mapimg) .preparation {
-  position: absolute;
-  z-index: 8;
-  top: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(720px, 60%);
-  text-align: center;
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 6px 16px;
-  box-shadow: 0 2px 12px #0001;
-}
-main:has(.wmap > .mapimg) .preparation h1 {
-  margin: 0;
-  font-size: 1.25em;
-}
-main:has(.wmap > .mapimg) .preparation b {
-  font-weight: 500;
-  font-size: 0.9em;
-}
-main:has(.wmap > .mapimg) .visits-access {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-}
-main:has(.wmap > .mapimg) .wcard.float {
-  background: #fff;
-}
-main:has(.wmap > .mapimg) .preparation {
-  display: block;
-}
-main:has(.wmap > .mapimg) .wcard.float img {
-  max-height: 84px;
-}
+.preparation > :is(.daysleft, b, ul, p) { grid-column: 1 / -1; max-width: none }
+.preparation .foldbtn { grid-area: 1 / 2 }
+.preparation .daysleft .bars { max-width: 28rem; margin: 6px 0 }
+.preparation .daysleft small { max-width: none }
+.meeting-tabs { justify-content: center; margin: 10px 0 16px }
+.visit-list { max-width: 1000px; margin: auto }
+.wmap { position: relative }
+.planning .mapimg { height: auto }
+.wmap .mhint { position: static; display: block; text-align: center; font-size: .92em }
+.wmap .wcard.float { background: var(--card); z-index: 1 }
+.wmap .wcard.float img { max-height: 120px }
+
 .v1stage .loc.locked {
   background: none;
   color: var(--text);
@@ -1422,19 +1355,7 @@ body:has(.wmap > .mapimg),
   margin-top: 4px;
 }
 
-/* Карта в игре: пока открыта карточка отдела, плашка и подсказка не нужны и ничего не закрывают */
-main:has(.wcard.float) .preparation,
-.wmap:has(.wcard.float) .mhint {
-  display: none;
-}
-.mhint {
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-}
-.v1start input[aria-invalid='true'] {
-  border-color: var(--warn);
-}
+
 
 .v1start label {
   grid-template-columns: 1fr;

@@ -169,7 +169,7 @@ if (typeof document !== 'undefined') {
     'wheel',
     (e) => {
       const stage = e.target.closest?.('.v1stage')
-      if (!stage || !stage.querySelector('.v1drawer') || onUi(e.target)) return
+      if (!stage || matchMedia('(max-width: 800px)').matches || !stage.querySelector('.v1drawer') || onUi(e.target)) return
       e.preventDefault()
       const r = stage.getBoundingClientRect()
       zoomAt(
@@ -183,7 +183,7 @@ if (typeof document !== 'undefined') {
   )
   document.addEventListener('pointerdown', (e) => {
     const stage = e.target.closest?.('.v1stage')
-    if (!stage || !stage.querySelector('.v1drawer') || onUi(e.target) || e.button !== 0) return
+    if (!stage || matchMedia('(max-width: 800px)').matches || !stage.querySelector('.v1drawer') || onUi(e.target) || e.button !== 0) return
     drag = { stage, x: e.clientX, y: e.clientY, moved: false }
   })
   document.addEventListener('pointermove', (e) => {

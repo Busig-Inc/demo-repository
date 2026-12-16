@@ -268,7 +268,7 @@ export const ROLE = {
   can: 'Вы можете встречаться с людьми, подавать заявки и договариваться об условиях.',
   cannot:
     'Вы не можете подписывать договоры от своего имени и тратить больше, чем у вас есть.',
-  goal: 'Цель: чтобы через два года лаборатория продолжала работать и вела науку.',
+  goal: 'Цель: чтобы через два года после начала кризиса лаборатория продолжала работать и вела науку.',
 }
 
 export const TABS = [
@@ -393,7 +393,7 @@ function mapTab() {
     (x) =>
       `<button data-w="place:${x.id}" class="pin${x.id === ws.place ? ' on' : ''}${ws.seen.has(x.id) ? ' seen' : ''}" style="left:${x.x}%;top:${x.y}%" aria-label="${esc(x.name)}" aria-pressed="${x.id === ws.place}"><i>${x.n}</i><span>${esc(x.name)}</span></button>`,
   ).join('')
-  // карточка места лежит поверх карты на противоположной от места стороне
+  // На узком экране карточка идёт под картой.
   const card = p
     ? `<div class="wcard float ${p.x < 50 ? 'right' : 'left'}"><button data-w="close" class="wclose" aria-label="Закрыть">×</button><img src="${IMG}${p.img}" alt=""><div><h3>${esc(p.name)}</h3><p>${esc(p.what)}</p>${factsLine(p.facts || [])}<div class="who">${p.who
         .map((id) => PEOPLE.find((q) => q.id === id))
@@ -403,13 +403,21 @@ function mapTab() {
         )
         .join(' ')}</div></div></div>`
     : ''
-  return `<div class="wmap"><div class="mapimg" style="aspect-ratio:${MAP.w} / ${MAP.h}"><div class="mapin" style="${viewStyle()}"><img src="${IMG}${MAP.file}" alt="Схема здания: четыре этажа, в каждом два отдела" draggable="false">${pins}</div><div class="zoom"><button data-w="zoom:in" aria-label="Приблизить">+</button><button data-w="zoom:out" aria-label="Отдалить">−</button><button data-w="zoom:reset" aria-label="Вся карта">⌂</button></div>${card}<span class="mhint">${p ? '' : 'Нажмите на отдел, чтобы узнать, что в нём происходит. '}Колесо мыши приближает, карту можно перетаскивать.</span></div></div>`
+  return `<div class="wmap"><div class="mapimg" style="aspect-ratio:${MAP.w} / ${MAP.h}"><div class="mapin" style="${viewStyle()}"><img src="${IMG}${MAP.file}" alt="Схема здания: четыре этажа, в каждом два отдела" draggable="false">${pins}</div><div class="zoom"><button data-w="zoom:in" aria-label="Приблизить">+</button><button data-w="zoom:out" aria-label="Отдалить">−</button><button data-w="zoom:reset" aria-label="Вся карта">⌂</button></div></div>${card}<span class="mhint">${p ? '' : 'Нажмите на отдел, чтобы узнать, что в нём происходит. '}Кнопки + и − меняют масштаб. Карту можно перетаскивать.</span></div>`
+}
+
+export function focusPerson(event, root) {
+  const key = event.target.closest('[data-w]')?.dataset.w
+  if (!key?.startsWith('person:')) return
+  const person = root.querySelector('[data-profile="' + key.split(':')[1] + '"]')
+  person?.focus({ preventScroll: true })
+  person?.scrollIntoView({ block: 'center' })
 }
 
 function peopleTab() {
   return `<div class="people">${PEOPLE.map(
     (p) =>
-      `<div class="person">${avatar(p)}<div><h3>${esc(p.name)}</h3><span class="role">${esc(p.role)}</span><p>${esc(p.bio)}</p><p class="meta"><b>Где найти:</b> ${esc(p.place)}<br><b>О чём поговорить:</b> ${esc(p.topic)}</p></div></div>`,
+      `<div class="person" tabindex="-1" data-profile="${p.id}">${avatar(p)}<div><h3>${esc(p.name)}</h3><span class="role">${esc(p.role)}</span><p>${esc(p.bio)}</p><p class="meta"><b>Где найти:</b> ${esc(p.place)}<br><b>О чём поговорить:</b> ${esc(p.topic)}</p></div></div>`,
   ).join('')}</div>`
 }
 
@@ -467,7 +475,9 @@ if (typeof document !== 'undefined') {
     'wheel',
     (e) => {
       const box = e.target.closest?.('.mapimg')
-      if (!box || e.target.closest('.wcard')) return
+      if (!box) return
+      const pane = box.closest('main, dialog')
+      if (pane && !e.ctrlKey && pane.scrollHeight > pane.clientHeight + 1) return
       e.preventDefault()
       const r = box.getBoundingClientRect()
       zoomAt(

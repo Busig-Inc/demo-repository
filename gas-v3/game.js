@@ -1,3 +1,5 @@
+import { watchScroll } from './scroll.js'
+import { parseDollars, contractIndex } from './navigation.js'
 import {
   initial,
   model,
@@ -25,6 +27,7 @@ import {
   worldClick,
   worldState,
   worldBody,
+  focusPerson,
   worldTabs,
   focusPlace,
   resetView,
@@ -47,8 +50,10 @@ const root = document.querySelector('#game'),
 const key = 'afg.gas.v3'
 let reflStatus = ''
 let justNoted = false
+let meetingTimer
 // Камера возвращается к общему виду, когда окно встречи закрыто. Если игрок только что записал встречу, Книжка подсвечивается.
 modal.addEventListener('close', () => {
+  clearTimeout(meetingTimer)
   if (s.page === 1) resetView()
   if (justNoted) {
     justNoted = false
@@ -143,7 +148,7 @@ const spend = (days, cost) => 'Займёт ' + dayWord(days) + (cost ? ', ст�
 const titleOf = (i) =>
   i === 7 && !m.production ? 'Как сохранить исследования?' : titles[i]
 const hero = (desc, art = 'plate', title = titles[s.page]) =>
-  `<div class="hero ${art}"><div><h1>${title}</h1><p>${lead(s, s.page) ? `<b class="lead">${lead(s, s.page)}</b> ` : ''}${desc}</p></div></div>`
+  `<div class="hero ${art}"><div><h1>${title}</h1><p>${!inEvent(s.page) && lead(s, s.page) ? `<b class="lead">${lead(s, s.page)}</b> ` : ''}${desc}</p></div></div>`
 const choice = (action, title, desc, on = false, reasons = [], pic = '') =>
   `<button data-a="${action}" aria-pressed="${on}" class="choice ${on ? 'on' : ''}" ${reasons.length ? 'disabled' : ''}><span class="top">${pic ? icon(pic) : ''}<b>${title}</b><i>${on ? '✓' : reasons.length ? icon('lock') : ''}</i></span>${desc ? `<span class="desc">${desc}</span>` : ''}${reasons.length ? `<small>${reasons.map((r) => r[1]).join(' · ')}</small>` : ''}</button>`
 const option = (group, k, title, desc, pic = '') => {
@@ -195,7 +200,7 @@ function diary() {
       'unavailable',
       !added && locks(s, 'visits', id).length > 0,
     )
-    if (added) pin.querySelector('i').textContent = '•'
+    if (added) pin.setAttribute('aria-label', pin.getAttribute('aria-label') + ' · в ежедневнике')
   }
   const card = map.querySelector('.wcard.float > div')
   const k = visitByPlace[view.place]
@@ -214,8 +219,10 @@ function diary() {
               : btn('visits:' + k, 'Записаться на встречу', 'primary')),
     )
   }
-  const keyboardList =
-    '<div class="visits-access">' +
+  if (view.tab !== 'map') return map.innerHTML
+  const listMode = s.meetingsList ?? matchMedia('(max-width: 800px)').matches
+  const visitList =
+    '<div class="grid n2 visit-list">' +
     list(visits, (id, [name, days, cost]) =>
       s.done.includes(id)
         ? btn('task:' + id, name + ' · Записано', 'quiet')
@@ -256,8 +263,11 @@ function diary() {
           : '<p>Можно добавить ещё встречи, пока остались дни и деньги, или перейти к решению.</p>')
       : '<b>' + lead(s, 1) + '</b>') +
     '</div>' +
-    map.innerHTML +
-    keyboardList
+    `<nav class="wtabs meeting-tabs" aria-label="Как выбрать встречу">
+       <button data-a="view:list" aria-pressed="${listMode}" class="${listMode ? 'on' : ''}">Список встреч</button>
+       <button data-a="view:map" aria-pressed="${!listMode}" class="${listMode ? '' : 'on'}">Карта</button>
+     </nav>` +
+    (listMode ? visitList : map.innerHTML)
   )
 }
 /** Документы и ответы на вопросы: хранятся в Книжке, чтобы к ним можно было вернуться. */
@@ -272,7 +282,7 @@ function daysLeft() {
     money(m.wallet) +
     ' из 1 500 $</span>' +
     bars(total - m.days, total) +
-    '<small>Тратить всё не обязательно: перейти к деньгам можно в любой момент. Неистраченные деньги останутся на счёте лаборатории.</small></div>'
+    '<small>Тратить всё не обязательно. После запланированных встреч можно перейти к финансированию. Остаток сохранится на счёте лаборатории.</small></div>'
   )
 }
 function mailbox() {
@@ -364,8 +374,14 @@ function guessStep() {
     )
   )
 }
+const cashError = 'Введите целую сумму без знака и копеек. Пример — 6 000.'
+function cashField(k, label, limit = '') {
+  const invalid = s.invalidCash?.[k] != null
+  return `<label class="cash">${label}, $<input type="text" inputmode="numeric" autocomplete="off" data-cash="${k}" aria-invalid="${invalid}" aria-describedby="hint-${k}"><small id="hint-${k}" class="${invalid ? 'warn' : ''}">${invalid ? cashError : limit}</small></label>`
+}
+
 function budget() {
-  if (m.pure)
+  if (m.pure && s.fork === 'keep')
     return (
       hero(
         s.talk?.[0] === 2
@@ -383,7 +399,7 @@ function budget() {
   const plan = s.funds
     .map((k) =>
       funds[k][2]
-        ? `<label>${funds[k][0]}, $<input type="text" inputmode="numeric" maxlength="5" autocomplete="off" data-cash="${k}" value="${s.amount[k] || ''}"><small>не больше ${money(funds[k][2])}</small></label>`
+        ? cashField(k, funds[k][0], 'не больше ' + money(funds[k][2]))
         : note('Нового источника для развития нет.'),
     )
     .join('')
@@ -434,7 +450,7 @@ function budget() {
         )
       : '') +
     grid(estimateCard() + offerComparison(), 2) +
-    pickLabel('Выберите 1 или 2 источника') +
+    pickLabel('Выберите один или два источника либо только исследования') +
     split(
       grid(
         list(funds, (k, [name, d, max]) =>
@@ -505,7 +521,7 @@ function contract(k) {
     const count = terms[k].filter(([id]) => s.terms.includes(id)).length
     return (
       panel(
-        'Проект договора',
+        'Проект договора · ' + title,
         pickLabel('Выберите правки: от 0 до 2 · отмечено ' + count) +
         terms[k]
           .map(([id, y, n]) =>
@@ -524,11 +540,11 @@ function contract(k) {
       panel(
         'Что будет в договоре',
         (k === 'inv'
-          ? `<label>Сумма Аркадия, $<input type="text" inputmode="numeric" maxlength="5" autocomplete="off" data-cash="inv" value="${s.amount.inv || ''}"></label>` +
+          ? cashField('inv', 'Сумма Аркадия', 'не больше 7 200 $') +
             (m.total < 6000
               ? note('Не хватает ' + money(6000 - m.total), true)
-              : s.amount.inv > 7200
-                ? note('Лимит Аркадия: 7 200 $, как и общий предел сметы.', true)
+              : m.total > 7200
+                ? note('Общая сумма выше лимита 7 200 $.', true)
                 : s.amount.inv > 6000
                   ? note(
                       'Превышение сметы остаётся в кассе. Свыше 6 000 $ Аркадий забирает ещё ' +
@@ -569,6 +585,7 @@ function contract(k) {
       ) +
         row('На установку', money(s.amount.grant)) +
         row('На исследования', money(m.grant - s.amount.grant)) +
+        note('Получатель — университет. Фонд оплачивает только эти расходы. По итогам каждого года нужен отчёт. Условия учебные.') +
         note(
           'Ваши средства: ' +
             money(m.wallet) +
@@ -707,7 +724,7 @@ function offerComparison() {
   ]
   return panel(
     'Сравнение предложений',
-    '<table class="comparison"><thead><tr><th scope="col">Условие</th>' +
+    '<p class="table-hint">Прокрутите таблицу вправо →</p><div class="table-scroll" tabindex="0" role="region" aria-label="Сравнение предложений"><table class="comparison"><thead><tr><th scope="col">Условие</th>' +
       offers.map(([name]) => '<th scope="col">' + name + '</th>').join('') +
       '</tr></thead><tbody>' +
       labels
@@ -725,7 +742,7 @@ function offerComparison() {
             '</tr>',
         )
         .join('') +
-      '</tbody></table>' +
+      '</tbody></table></div>' +
       note(
         'Предложения открываются после разговора, заявки или встречи на выставке.',
       ),
@@ -799,7 +816,7 @@ function actSummary(act) {
   const firstYear = Object.values(m.preFlows)
   const years = [
     yearRows(
-      act === 1 ? 'Первый год' : 'Первый год работы',
+      'До кризиса · кв. 1–' + m.pre.length,
       sum(firstYear.filter((v) => v > 0)),
       -sum(firstYear.filter((v) => v < 0)),
       m.pre.at(-1),
@@ -808,7 +825,7 @@ function actSummary(act) {
       ? [0, 4].map((start, i) => {
           const q = m.reports.slice(start, start + 4)
           return yearRows(
-            'Год ' + (i + 2),
+            'После кризиса · год ' + (i + 1),
             sum(q.map((x) => x.income)),
             sum(q.map((x) => x.expenses)),
             q.at(-1).bank,
@@ -847,7 +864,7 @@ function actSummary(act) {
     '<h3>Из чего складываются деньги за квартал</h3>' +
       bar +
       `<div class="tiles">${tiles.join('')}</div>` +
-      `<details><summary>Бюджет лаборатории по годам</summary><table><thead><tr><th></th><th>Пришло</th><th>Ушло</th><th>Остаток</th></tr></thead><tbody>${years.join('')}</tbody></table></details>` +
+      `<details><summary>Бюджет лаборатории по периодам</summary><table><thead><tr><th></th><th>Пришло</th><th>Ушло</th><th>Остаток</th></tr></thead><tbody>${years.join('')}</tbody></table></details>` +
       `<details><summary>Откуда взялся остаток</summary>${ledger(flows, act === 3)}<div class="row total"><span>Осталось на счёте</span><strong>${money(reserve)}</strong></div></details>`,
     'actsum',
   )
@@ -888,11 +905,11 @@ function contracts() {
         ? 'Проект договора лежит на столе. Можно изменить до двух условий, остальные останутся как в проекте. Можно и принять проект целиком. Рядом с каждым условием показана формулировка из проекта.'
         : 'Сверьте обязательства с записями встреч и подтвердите план работы.',
     ) +
-    obstaclePanel() +
+    `<div data-document="obstacle">${obstaclePanel()}</div>` +
     s.funds
       .map(
         (k) =>
-          `<div class="grid n2">${contract(k)}${terms[k] || k !== s.funds.find((x) => !terms[x]) ? '' : panel('Книжка', book())}</div>`,
+          `<div class="grid n2" data-document="${k}">${contract(k)}${terms[k] || k !== s.funds.find((x) => !terms[x]) ? '' : panel('Книжка', book())}</div>`,
       )
       .join('')
   )
@@ -934,10 +951,8 @@ function schedule() {
               ) +
                 bars(s.work, 10) +
                 row('Исследования', m.science + '%') +
-                (selected('grant')
-                  ? row('Работа для фонда', m.grantTime + '%') +
-                (s.obstacle === 'teach' ? row('Практикум для студентов', '10%') : '')
-                  : '') +
+                (selected('grant') ? row('Работа для фонда', m.grantTime + '%') : '') +
+                (s.obstacle === 'teach' ? row('Практикум для студентов', '10%') : '') +
                 pickLabel('По желанию') +
                 choice(
                   'hire',
@@ -1105,6 +1120,7 @@ function reports(annual = true) {
     })
     .join('')
   return (
+    '<h3>8 кварталов после кризиса</h3>' +
     (annual ? grid(budget) : '') +
     `<table><thead><tr><th>Кв.</th><th>Доход</th><th>Расход</th><th>Остаток</th></tr></thead><tbody>${m.reports.map((r) => `<tr><td>${r.q}</td><td>${money(r.income)}</td><td>${money(r.expenses)}</td><td>${money(r.bank)}</td></tr>`).join('')}</tbody></table>`
   )
@@ -1182,7 +1198,8 @@ const answers = () => [
         : k === 'grant'
           ? grants[s.grant][0]
           : k === 'loan'
-            ? s.years + ' г. по ' + money(m.debt)
+            ? (s.years === 2 ? '2 года' : '5 лет') + ' по ' + money(m.debt) + ' в квартал' +
+              (s.delay ? ' · продажи отложены на квартал' : '')
             : k === 'orders'
               ? money(m.orders) + ' в квартал'
               : 'Бюджет университета',
@@ -1213,7 +1230,7 @@ const effects = () => [
     : 'Вся работа укладывается в расписание.',
   'Перед переговорами доступно ' + money(m.scale) + '.',
   'После сделки осталось ' + money(m.cash) + '.',
-  'Через два года на счету ' + money(m.bank) + '.',
+  'Через два года после начала кризиса на счёте ' + money(m.bank) + '.',
 ]
 function epilogue() {
   const v = verdict(m, s)
@@ -1242,7 +1259,7 @@ function epilogue() {
         : m.run
           ? 'Лена: «Установка работает. В календаре остались и опыты».'
           : 'Павел: «Теперь можно вернуться к журналу опытов».'
-  return `<div class="cover ${v.dead ? (m.joint || selected('inv') || selected('industry') ? 'company' : 'closed') : m.transfer ? 'desk' : m.joint ? 'team' : m.run ? 'factory' : ''}"><div><span class="tag">Два года спустя</span><h1>${v.ending}</h1><p>${endingText} ${effects()[6]}</p><blockquote>${quote}</blockquote>${btn('reports', 'Квартальные отчёты', 'quiet')}</div></div>`
+  return `<div class="cover ${v.dead ? (m.joint || selected('inv') || selected('industry') ? 'company' : 'closed') : m.transfer ? 'desk' : m.joint ? 'team' : m.run ? 'factory' : ''}"><div><span class="tag">Два года после начала кризиса</span><h1>${v.ending}</h1><p>${endingText} ${effects()[6]}</p><blockquote>${quote}</blockquote>${btn('reports', 'Квартальные отчёты', 'quiet')}</div></div>`
 }
 function alternatives(i) {
   const group = [
@@ -1297,7 +1314,7 @@ function contractSummary(k) {
     return list(grants, (id, [name]) =>
       row(name, s.grant === id ? 'Выбрано' : 'Вы предпочли другой путь'),
     )
-  if (k === 'loan') return row('Два или пять лет', s.years + ' г.')
+  if (k === 'loan') return row('Два или пять лет', s.years === 2 ? '2 года' : '5 лет')
   if (k === 'orders')
     return row(
       'Один договор или несколько',
@@ -1328,7 +1345,7 @@ const ledger = (flows, sorted) =>
 /** Потери и упущенное в цифрах: считаются из тех же решений, что и остаток. */
 function losses() {
   const list = []
-  const total = m.first + 11
+  const total = m.pre.length + m.reports.length
   if (s.obstacle === 'teach' && !m.pure)
     list.push(['Практикум для студентов', '10% времени', 'цена согласия проректора по учебной работе'])
   if (m.stand) list.push(['Учебный стенд', money(m.stand), 'цена согласия проректора по учебной работе'])
@@ -1338,7 +1355,7 @@ function losses() {
     .filter((e) => e.amount < 0)
     .forEach((e) => list.push([e.title, money(-e.amount), e.why]))
   if (!m.pure && m.lost > 0)
-    list.push(['Недопоставки покупателю', money(m.lost), 'не хватает времени: ' + (m.volume - m.output) + ' бал. в месяц не сделано'])
+    list.push(['Недопоставки покупателю', money(m.lost), 'не хватает времени: ' + (m.volume - m.output) + ' балл. в месяц не сделано'])
   if (!m.pure && m.taken > 0)
     list.push(['Доля партнёров в прибыли', money(m.taken), 'эти деньги заработала установка, но лаборатория их не получила'])
   if (selected('loan'))
@@ -1355,14 +1372,74 @@ function losses() {
 function lossPanel() {
   const l = losses()
   return panel(
-    'Чего это стоило за ' + l.total + ' кв.',
-    l.list.length
+    'Чего это стоило',
+    note((m.pure ? 'За весь путь с подготовкой' : 'За весь путь с подготовкой и запуском') + ' — ' + l.total + ' ' + quarterWord(l.total) + '.') +
+    (l.list.length
       ? l.list.map(([n, v, why]) => `<div class="row minus"><span>${n}<small>${why}</small></span><strong>${v}</strong></div>`).join('')
-      : note('Заметных потерь нет: поставки выполнены, долгов нет, опыты идут.'),
+      : note('Заметных потерь нет: поставки выполнены, долгов нет, опыты идут.')),
   )
 }
 function moneyPanel(flows, title, result, sorted = true) {
   return panel(title, ledger(flows, sorted) + `<div class="row total"><span>Осталось на счёте</span><strong>${money(result)}</strong></div>`)
+}
+const quarterWord = (n) => n % 100 >= 11 && n % 100 <= 14 ? 'кварталов'
+  : n % 10 === 1 ? 'квартал' : [2, 3, 4].includes(n % 10) ? 'квартала' : 'кварталов'
+
+function projectTimeline() {
+  const balances = [...m.pre, ...m.reports.map((r) => r.bank)]
+  const gap = balances.findIndex((v) => v < 0)
+  return panel(
+    'Календарь проекта',
+    `<div class="milestones">${m.pure ? '<b>Без запуска</b>' : '<b>Запуск · кв. ' + m.launch + '</b>'}
+      <b>Начало кризиса · кв. ${m.pre.length + 1}</b><b>Итог · кв. ${balances.length}</b></div>` +
+    note('После начала кризиса прошло два года. В отчёте за эти 8 кварталов нумерация начинается заново.') +
+    (gap < 0 ? note('На конец каждого квартала остаток был неотрицательным.')
+      : btn('gap', 'Первый дефицит · кв. ' + (gap + 1) + ' · ' + money(balances[gap]), 'quiet')) +
+    (m.burn > 0 && m.bank >= 0 && m.bank < m.burn
+      ? note('Расходы на содержание в квартал — ' + money(m.burn) + '. Хватит ли запаса до следующего платежа?', true)
+      : ''),
+  )
+}
+
+// Сравнение использует ту же модель, что и игра. Выбор игрока не меняется.
+function debrief() {
+  const last = m.reports.at(-1)
+  const fees = (id) => m.events.find((e) => e.id === id)?.amount || 0
+  let body = row('Разовые поступления от лицензии или продажи прав', money(m.flows['Взнос за лицензию'] || m.flows['Продажа прав'] || 0)) +
+    row(m.license ? 'Роялти за последний квартал' : 'Продажи газа за последний квартал', money(last.sales)) +
+    row('Права на технологию', m.transfer ? 'У покупателя' : m.shared ? 'Общие с Аркадием' : 'У университета') +
+    row('Время на опыты', m.endScience + '%')
+  if (m.license || m.transfer) {
+    body += '<h3>Лицензия и продажа прав</h3>' +
+      note('Сравнение при том же плане развития, без дополнительных действий во время кризиса.') +
+      ['license', 'transfer'].map((key) => {
+        const alt = model({ ...s, growth: key, crisis: ['none'] })
+        const royalties = sum(alt.reports.map((r) => r.sales))
+        return row(growth[key][0] + '<small>' + (alt.license ? 'Право у университета' : 'Право у покупателя') + '</small>',
+          money(alt.cash - alt.scale) + ' сразу, ' + money(royalties) + ' роялти за 8 кварталов. На опыты ' +
+          alt.endScience + '%. Остаток ' + money(alt.bank))
+      }).join('')
+  }
+  if (selected('grant')) {
+    const research = m.grant - s.amount.grant
+    const received = m.flows['Грант на исследования'] || 0
+    body += '<h3>Целевые средства университета</h3>' +
+      row('На установку', money(s.amount.grant)) +
+      row('На исследования', money(research)) +
+      row('Получено на исследования', money(received)) +
+      row('Осталось получить на исследования', money(research - received)) +
+      row('Накладные по внешним средствам', signed(fees('overheads'))) +
+      (fees('report') ? row('Возврат отчёта', signed(fees('report'))) : '') +
+      row('Остаток без поступлений на исследования', money(m.bank - received)) +
+      note('Фонд требует отчёт по итогам каждого года. В учебной модели целевые поступления входят в общий остаток. Расходы на исследования отдельно не списываются.')
+  }
+  if (selected('inv') && s.funds.length === 1) {
+    body += '<h3>Один инвестор, три ответа на кризис</h3>' +
+      ['none', 'price', 'help'].map((key) => row(actions[key][0], money(model({ ...s, crisis: [key] }).bank))).join('') +
+      note((m.rescue ? 'По заявке фонд перечислит 6 000 $ в третьем квартале.' : 'Вместо гранта доступен заём с восемью платежами по 840 $.') +
+        ' Что помогло покрыть расходы? Какие обязательства остались?')
+  }
+  return panel('Доход, права и время на науку', body)
 }
 function results() {
   const cards = [
@@ -1416,15 +1493,15 @@ function results() {
   ]
   return (
     hero('Сначала деньги: что пришло, что ушло и чего это стоило. Дальше оценка и ваши решения, каждую карточку можно открыть.', 'team') +
-    grid(moneyPanel(m.flows, 'Откуда взялись деньги', m.bank) + lossPanel(), 2) +
+    grid(moneyPanel(m.flows, 'Откуда взялись деньги', m.bank) + lossPanel() + projectTimeline() + debrief(), 2) +
     (!m.pure && m.production && m.output < m.volume
       ? panel(
           'Что обещано и что выполнено',
-          row('Обещано поставлять', m.volume + ' бал. в месяц') +
-            row('Фактически', m.output + ' бал. в месяц') +
-            row('Недопоставка', m.volume - m.output + ' бал. в месяц') +
+          row('Обещано поставлять', m.volume + ' балл. в месяц') +
+            row('Фактически', m.output + ' балл. в месяц') +
+            row('Недопоставка', m.volume - m.output + ' балл. в месяц') +
             note(
-              'Прибыль считается с фактического объёма, поэтому недопоставка уменьшает выручку. Поставлять больше можно было, отдав клиентам больше времени группы или наняв сотрудников. Отдельных штрафов за недопоставку модель не вводит.',
+              'Прибыль считается с фактического объёма, поэтому недопоставка уменьшает выручку. Поставлять больше можно было, отдав клиентам больше времени группы или наняв сотрудников. ' + (m.events.some((e) => e.id === 'short') ? 'Аркадий также удержал деньги за недопоставку.' : 'Отдельного удержания за недопоставку нет.'),
             ),
         )
       : '') +
@@ -1494,8 +1571,10 @@ const devLink = () =>
     ? `<a href="${location.pathname.endsWith('/gas-v3/') || location.pathname.endsWith('/gas-v3/index.html') ? '../insulin.html' : './insulin.html'}">← Демо «Инсулин»</a>`
     : '<span></span>'
 let sheet = 0
+let pageCount = 1
 const FACTKEY = { emp: 1, start: 1, frp: 1, istc: 1, deal: 1, know: 1, f217: 1, bayh: 1, fra: 1 }
-function paginate() {
+function paginate(turn) {
+  pageCount = 1
   const article = root.querySelector('article')
   const sections = [...article.children].filter(
     (el) => !el.matches('.hero, .inbox, .factline'),
@@ -1505,20 +1584,36 @@ function paginate() {
     s.page === 10
       ? [[sections[0]], sections.slice(1)]
       : sections.map((el) => [el])
-  sheet = Math.min(sheet, pages.length - 1)
+  pageCount = pages.length
+  const documents = sections.map((el) => el.dataset.document)
+  const contracts = s.page === 3 && documents.every(Boolean)
+  if (contracts) sheet = contractIndex(s.contractView, documents, s.amount)
+  else sheet = s.reportSheets?.[s.page] ?? 0
+  sheet = Math.max(0, Math.min(sheet + turn, pageCount - 1))
+  if (contracts) s.contractView = { current: documents[sheet], documents, amounts: { ...s.amount } }
+  else {
+    s.reportSheets ??= {}
+    s.reportSheets[s.page] = sheet
+  }
+  if (sheet || s.page === 9) article.classList.add('continued')
+  if (s.page === 9 && sheet) pages[sheet][0].insertAdjacentHTML('afterbegin', '<h1 class="path-title">Ваш путь</h1>')
+  const next = root.querySelector('footer [data-a="next"]')
+  if (next && sheet < pageCount - 1) {
+    next.innerHTML = (contracts ? 'К следующему договору' : 'К следующему листу') + icon('next')
+    // На первом листе нельзя подписывать документы, но можно дойти до правки на другом листе.
+    next.disabled = contracts && !sheet && !s.obstacle
+  }
   sections.forEach((el) => {
     el.hidden = !pages[sheet].includes(el)
   })
   article.insertAdjacentHTML(
     'beforeend',
     '<nav class="paging">' +
-      btn('sheet:-1', 'Назад', 'quiet', sheet === 0) +
-      (sheet + 1) +
-      ' / ' +
-      pages.length +
+      btn('sheet:-1', 'Предыдущий лист', 'quiet', sheet === 0) +
+      `<span aria-live="polite">Лист ${sheet + 1} из ${pages.length}</span>` +
       btn(
         'sheet:1',
-        s.page === 2 ? 'Сравнить предложения' : 'Дальше',
+        'Следующий лист',
         'quiet',
         sheet === pages.length - 1,
       ) +
@@ -1604,8 +1699,13 @@ function withExtras(i, html) {
     html.slice(at + end.length)
   )
 }
-function render(reset = false) {
-  if (reset) sheet = 0
+function render(reset = false, turn = 0) {
+  const active = document.activeElement
+  const previous = active?.dataset
+  const offset = root.querySelector('header')?.scrollLeft || 0
+  const comparisonLeft = root.querySelector('.table-scroll')?.scrollLeft || 0
+  const open = reset ? [] : [...root.querySelectorAll('details')].map((el) => el.open)
+  if (reset && !turn) sheet = 0
   const scroll = root.querySelector('main')?.scrollTop || 0
   m = model(s)
   Object.assign(worldState(), {
@@ -1623,6 +1723,13 @@ function render(reset = false) {
   })
   const i = s.page
   const pending = s.visits.find((k) => !s.done.includes(k))
+  const contractIssue = i === 3 && !inEvent(i) && !m.pure
+    ? !s.obstacle ? 'Сначала выберите решение на листе с возражением проректора.'
+      : m.co > m.wallet ? 'Для софинансирования не хватает ' + money(m.co - m.wallet) + '. Измените программу на листе гранта.'
+        : selected('inv') && (!s.amount.inv || m.total < 6000 || m.total > 7200)
+          ? 'Проверьте сумму на листе инвестора. Общая сумма должна быть от 6 000 до 7 200 $.'
+          : ''
+    : ''
   const disabled =
     !inEvent(i) &&
     ((i === 2 &&
@@ -1630,11 +1737,7 @@ function render(reset = false) {
       (m.total < 6000 ||
         m.total > 7200 ||
         s.funds.some((k) => !s.amount[k] || s.amount[k] > funds[k][2]))) ||
-    (i === 3 &&
-      ((!m.pure && !s.obstacle) ||
-        m.co > m.wallet ||
-        (selected('inv') &&
-          (!s.amount.inv || s.amount.inv > 7200 || m.total < 6000 || m.total > 7200)))) ||
+    !!contractIssue ||
     (i === 7 && !s.crisis.length) ||
     (i === 1 && !s.visits.length && s.talk?.[0] !== 2) ||
     (i === 2 && s.talk?.[0] !== 2 && !s.fork))
@@ -1643,7 +1746,7 @@ function render(reset = false) {
     !s.visits.length
       ? s.talk?.[0] === 2
         ? 'К плану на год'
-        : 'Выберите встречи на карте'
+        : 'Выберите встречи'
       : pending
         ? s.done.length
           ? 'Следующая встреча'
@@ -1652,11 +1755,9 @@ function render(reset = false) {
     'Дальше',
     m.pure
       ? 'К расписанию'
-      : sheet + 1 < s.funds.length
-        ? 'К следующему договору'
-        : s.terms.length
-          ? 'Подтвердить условия'
-          : 'Принять исходные условия',
+      : s.terms.length
+        ? 'Подтвердить условия'
+        : 'Принять исходные условия',
     'Дальше',
     'Дальше',
     'Подтвердить решение',
@@ -1669,7 +1770,9 @@ function render(reset = false) {
   ][i]
   const why =
     i === 2 && !m.pure && !inEvent(i)
-      ? m.total < 6000
+      ? s.funds.some((k) => s.invalidCash?.[k] != null)
+        ? cashError
+      : m.total < 6000
         ? 'Не хватает ' + money(6000 - m.total) + ' до сметы 6 000 $.'
         : m.total > 7200
           ? 'Сумма больше 7 200 $: источники дают деньги под смету с запасом не больше 20%.'
@@ -1684,7 +1787,7 @@ function render(reset = false) {
   root.innerHTML = `<header><strong>Архитектура финансирования</strong>${i >= 1 && i <= 7 ? worldTabs(i === 1) : '<span>Кейс 01 · Особо чистый газ</span>'}<div class="progress">${i > 0 && i < 8 ? 'Акт ' + (i < 5 ? 'I' : i < 7 ? 'II' : 'III') + ' · шаг ' : i > 7 ? 'Итоги' : 'Вступление'}${i > 0 && i < 8 ? bars(i, 7) + i + ' / 7' : ''}</div>${i >= 1 && i <= 7 ? '' : btn('worldopen', 'Мир', 'book')}${btn('allcases', 'Все кейсы', 'book')}${btn('help', 'Как играть', 'book')}${btn('facts', 'Факты', 'book')}${btn('book', icon('book') + ' Книжка', 'book')}${playerChip()}</header>
  <main class="${i === 1 ? 'planning' : ''}"><article>${i === 9 ? actSummary(3) : ''}${inEvent(i) ? eventHtml(i) : withExtras(i, screens[i]())}</article></main>
  <footer>${i ? btn('back', icon('back') + (i === 10 ? 'К карте пути' : i === 12 ? 'К выводам' : 'Назад'), 'quiet') : devLink()}
- ${i === 1 ? btn('agenda', 'Ежедневник · ' + m.days + ' дн. · ' + money(m.wallet), 'quiet') : ''}<small role="status">${i === 3 && m.co > m.wallet ? 'Недостаточно денег для софинансирования' : why || resetNotice || (i > 0 && i < 8 ? 'Суммы и условия учебные' : '')}</small>
+ ${i === 1 ? btn('agenda', 'Ежедневник · ' + m.days + ' дн. · ' + money(m.wallet), 'quiet') : ''}<small role="status">${why || resetNotice || (i > 0 && i < 8 ? 'Суммы и условия учебные' : '')}</small>
  ${i === 0 || i === 12 ? '' : btn('next', nextLabel + icon('next'), 'primary', disabled || forkNeeded)}</footer>`
   progress({
     step: s.page,
@@ -1693,8 +1796,36 @@ function render(reset = false) {
     decisions: s.page > 1 ? answers().slice(0, Math.min(s.page - 1, 7)) : [],
     events: m.events.filter((e) => (e.act === 1 && s.page >= 5) || (e.act === 2 && s.page >= 7) || s.page >= 8).map((e) => e.title),
   })
-  paginate()
+  paginate(turn)
+  if (contractIssue && (sheet || s.obstacle)) {
+    const nav = root.querySelector('.paging')
+    nav?.insertAdjacentHTML('beforebegin', '<p class="note warn" role="alert">' + contractIssue + '</p>')
+  }
+  for (const input of root.querySelectorAll('[data-cash]')) {
+    const k = input.dataset.cash
+    input.value = s.invalidCash?.[k] ?? s.amount[k] ?? ''
+  }
+  root.querySelectorAll('details').forEach((el, i) => { if (open[i]) el.open = true })
+  root.querySelector('header').scrollLeft = offset
+  const comparison = root.querySelector('.table-scroll')
+  if (comparison) comparison.scrollLeft = comparisonLeft
   root.querySelector('main').scrollTop = reset ? 0 : scroll
+  if (!modal.open) {
+    const id = previous?.a || previous?.w
+    const action = id && [...root.querySelectorAll('[data-a], [data-w]')].find(
+      (el) => (el.dataset.a || el.dataset.w) === id && !el.disabled && el.getClientRects().length,
+    )
+    if (!reset && action) {
+      action.focus({ preventScroll: true })
+      if (action.matches(':focus-visible')) action.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    } else if (!previous?.cash || reset) {
+      const title = [...root.querySelectorAll('h1, .step, .pagecount, h2')].find(
+        (el) => el.getClientRects().length,
+      ) || root.querySelector('main')
+      title.tabIndex = -1
+      title.focus({ preventScroll: true })
+    }
+  }
   try {
     localStorage.setItem(key, JSON.stringify(s))
   } catch {
@@ -1703,62 +1834,32 @@ function render(reset = false) {
   }
 }
 function show(title, body) {
+  clearTimeout(meetingTimer)
+  const wasOpen = modal.open
+  const previousView = ['.agenda', '.say', '.world'].find((s) => modal.querySelector(s))
+  const last = modal.scrollTop
+  const active = document.activeElement?.dataset
   modal.classList.remove('wide')
   modal.setAttribute('aria-label', String(title).replace(/<[^>]+>/g, ''))
   modal.innerHTML = `<div class="top"><h2>${title}</h2>${btn('close', 'Закрыть', 'link')}</div>${body}`
   if (!modal.open) modal.showModal()
-  modal.scrollTop = 0
-  if (modal.querySelector('.world, .agenda, .say, .actsum')) return
-  if (modal.scrollHeight > modal.clientHeight + 1) {
-    // заголовок не остаётся один внизу страницы: склеиваем его со следующим блоком
-    for (const h of [...modal.children].slice(1)) {
-      if (/^H[23]$/.test(h.tagName) && h.nextElementSibling) {
-        const wrap = document.createElement('div')
-        const next = h.nextElementSibling
-        h.replaceWith(wrap)
-        wrap.append(h, next)
-        // список строк под заголовком целиком уходит вместе с ним
-        while (wrap.nextElementSibling?.matches('.row') && next.matches('.row'))
-          wrap.append(wrap.nextElementSibling)
-      }
-    }
-    const parts = [...modal.children].slice(1)
-    if (parts.length < 2) return
-    const groups = [[]]
-    let used = 0
-    const available =
-      modal.clientHeight - modal.firstElementChild.offsetHeight - 144
-    for (const part of parts) {
-      const height = part.offsetHeight + 18
-      if (used && used + height > available) {
-        groups.push([])
-        used = 0
-      }
-      groups.at(-1).push(part)
-      used += height
-    }
-    const nav = document.createElement('nav')
-    nav.className = 'paging'
-    modal.append(nav)
-    function turn(index) {
-      parts.forEach((item) => {
-        item.hidden = !groups[index].includes(item)
-      })
-      nav.innerHTML =
-        btn('prevDialog', 'Назад', 'quiet', index === 0) +
-        (index + 1) +
-        ' / ' +
-        groups.length +
-        btn('nextDialog', 'Дальше', 'quiet', index === groups.length - 1)
-      nav.firstElementChild.onclick = () => turn(index - 1)
-      nav.lastElementChild.onclick = () => turn(index + 1)
-    }
-    turn(0)
+  const same = wasOpen && previousView && modal.querySelector(previousView)
+  const target = same && [...modal.querySelectorAll('button')].find(
+    (el) => (active?.a && el.dataset.a === active.a) || (active?.w && el.dataset.w === active.w),
+  )
+  modal.scrollTop = same ? last : 0
+  if (target) target.focus({ preventScroll: true })
+  else if (wasOpen) {
+    const next = modal.querySelector('.recorded, .wcard h3') || [...modal.querySelectorAll('.say')].at(-1) || modal.querySelector('h2')
+    next.tabIndex = -1
+    next.focus({ preventScroll: true })
+    if (same) next.scrollIntoView({ block: 'nearest' })
   }
 }
 function go(i) {
   resetNotice = ''
   if (i === 8 && s.page === 7) {
+    s.reportSheets = {}
     m = model(s)
     send(
       packet('final', {
@@ -1795,14 +1896,27 @@ function click(action) {
   const [op, k] = action.split(':')
   const inAgenda =
     op === 'visits' && modal.open && !!modal.querySelector('.agenda')
+  if (op === 'task' && needs[k] && !s.done.includes(needs[k][0])) {
+    const first = needs[k][0]
+    return show('Сначала другая встреча', note(needs[k][1]) +
+      btn('task:' + first, visits[first][0], 'primary'))
+  }
   if (op === 'qa') {
     s.asked = s.asked || []
     if (!s.asked.includes(k)) s.asked.push(k)
-    return render()
+    const index = +k.split('-')[1]
+    render()
+    const reply = root.querySelector('.asks')?.children[index + 1]
+    if (reply) {
+      reply.tabIndex = -1
+      reply.focus({ preventScroll: true })
+      reply.scrollIntoView({ block: 'nearest' })
+    }
+    return
   }
   if (op === 'medone') {
     s.meDone = true
-    return render()
+    return render(true)
   }
   if (op === 'pickopt') {
     s.pick = s.pick || {}
@@ -1818,6 +1932,12 @@ function click(action) {
   }
   if (op === 'guessdone') {
     s.guessed = true
+    return render(true)
+  }
+  if (op === 'view') {
+    s.meetingsList = k === 'list'
+    worldState().place = null
+    resetView()
     return render()
   }
   if (op === 'prep') {
@@ -1832,15 +1952,8 @@ function click(action) {
     s.read = [...(s.read || []), s.page]
     return render(true)
   }
-  if (op === 'next' && s.page === 3 && sheet + 1 < s.funds.length) {
-    sheet++
-    return render()
-  }
-  if (op === 'prevDialog' || op === 'nextDialog') return
-  if (op === 'sheet') {
-    sheet += Number(k)
-    return render()
-  }
+  if (op === 'next' && sheet + 1 < pageCount) return render(true, 1)
+  if (op === 'sheet') return render(true, Number(k))
   if (op === 'book')
     return show(
       'Книжка',
@@ -1879,7 +1992,15 @@ function click(action) {
       costs.map(([n, v]) => row(n, money(v))).join('') +
         row('Всего', '6 000 $'),
     )
-  if (op === 'reports') return show('После кризиса', reports())
+  if (op === 'gap') {
+    const pre = m.pre.findIndex((b) => b < 0)
+    const r = m.reports.find((q) => q.bank < 0)
+    return show('Первый дефицит', pre >= 0
+      ? row('Квартал проекта', pre + 1) + row('Остаток', money(m.pre[pre])) + note('До кризиса. Сверьте сроки запуска и первых поступлений с расходами.')
+      : row('Квартал проекта', m.pre.length + r.q) + row('Квартал после кризиса', r.q) +
+        row('Доход', money(r.income)) + row('Расход', money(r.expenses)) + row('Остаток', money(r.bank)))
+  }
+  if (op === 'reports') return show('Квартальные отчёты', reports())
   if (op === 'restart')
     return show(
       'Начать заново?',
@@ -1911,6 +2032,14 @@ function click(action) {
   }
   if (op === 'detail') {
     detail = Number(k)
+    if (s.page === 9) {
+      for (const b of root.querySelectorAll('[data-a^="detail:"]')) {
+        const on = b.dataset.a === action
+        b.classList.toggle('on', on)
+        b.setAttribute('aria-pressed', String(on))
+        b.querySelector('i').textContent = on ? '✓' : ''
+      }
+    }
     show(
       titleOf(detail),
       note(answers()[detail - 1]) +
@@ -1929,15 +2058,7 @@ function click(action) {
     s.hp -= 1
     return render(true)
   }
-  if (op === 'back') {
-    const from = s.page
-    go({ 8: 7, 9: 8, 10: 9, 11: 10, 12: 11 }[s.page] ?? s.page - 1)
-    if (from === 4 && s.funds.length > 1) {
-      sheet = s.funds.length - 1
-      render()
-    }
-    return
-  }
+  if (op === 'back') return go(s.page - 1)
   if (op === 'allcases') return gate(root, () => render(true), { force: true })
   if (op === 'agenda') return show('Ежедневник', dailyList())
   if (op === 'next') {
@@ -2006,18 +2127,28 @@ function click(action) {
       worldState().view = { x: 0, y: 0, z: 1 }
     }
   }
+  // Повторный выбор того же варианта после возврата не отменяет последующие решения.
+  if (['obstacle', 'work', 'years', 'growth', 'grant', 'orders'].includes(op) && String(s[op]) === k) return
   if (op === 'obstacle') {
     s.obstacle = k
     invalidate()
     return render()
   }
   if (op === 'fork') {
+    if (k === s.fork) {
+      s.read = [...new Set([...(s.read || []), 2])]
+      return render(true)
+    }
+    invalidate()
     s.fork = k
     if (k === 'keep') {
       s.lines = [0, 1, 2, 3]
       s.funds = ['science']
       s.amount = { science: 0 }
       s.terms = []
+      s.hire = false
+      s.delay = false
+      s.invalidCash = {}
     } else {
       if (s.funds.includes('science')) {
         s.funds = []
@@ -2026,6 +2157,7 @@ function click(action) {
       if (k === 'own' && s.funds.includes('inv')) {
         s.funds = s.funds.filter((x) => x !== 'inv')
         delete s.amount.inv
+        if (s.invalidCash) delete s.invalidCash.inv
         s.terms = s.terms.filter((id) => !terms.inv?.some(([x]) => id === x))
       }
     }
@@ -2050,7 +2182,7 @@ function click(action) {
     meeting(task)
     justNoted = true
     flyToBook(from, text.slice(0, 80))
-    setTimeout(() => modal.open && modal.close(), 1000)
+    meetingTimer = setTimeout(() => modal.open && modal.close(), 1000)
     return
   }
   if (op === 'line') {
@@ -2064,7 +2196,7 @@ function click(action) {
   if (op === 'tin') s.tin = true
   if (op === 'retalk') {
     invalidate()
-    s = initial()
+    s = { ...initial(), tin: true, meDone: true }
   }
   if (op === 'funds') {
     toggle(op, k)
@@ -2081,6 +2213,7 @@ function click(action) {
       }
     } else {
       delete s.amount[k]
+      if (s.invalidCash) delete s.invalidCash[k]
       s.terms = s.terms.filter((id) => !terms[k]?.some(([x]) => id === x))
       if (k === 'loan') s.delay = false
     }
@@ -2119,12 +2252,12 @@ function click(action) {
   if (op === 'visits') {
     const mm = model(s)
     resetNotice = s.visits.includes(k)
-      ? 'Встреча «' + visits[k][0] + '» в ежедневнике: −' + visits[k][1] + ' дн., −' + money(visits[k][2]) + '. Осталось ' + mm.days + ' дн. и ' + money(mm.wallet) + '. Встреча состоится, когда вы нажмёте «Дальше». Пока она не началась, запись можно отменить.'
+      ? 'Встреча «' + visits[k][0] + '» в ежедневнике: −' + visits[k][1] + ' дн., −' + money(visits[k][2]) + '. Осталось ' + mm.days + ' дн. и ' + money(mm.wallet) + '. Начните встречу кнопкой внизу экрана. Пока она не началась, запись можно отменить.'
       : 'Встреча «' + visits[k][0] + '» снята, дни и деньги вернулись: ' + mm.days + ' дн. и ' + money(mm.wallet) + '.'
   }
-  render()
+  render(['talk', 'tin', 'retalk'].includes(op))
   if (inAgenda) show('Ежедневник', dailyList())
-  if (op === 'visits') {
+  if (op === 'visits' && !inAgenda) {
     const place = Object.keys(visitByPlace).find((id) => visitByPlace[id] === k)
     root
       .querySelector('[data-w="place:' + place + '"]')
@@ -2180,6 +2313,8 @@ function invalidate() {
       affected.join(', ')
   }
   s.read = (s.read || []).filter((p) => p <= s.page)
+  // После смены источника под тем же номером может оказаться другой вопрос.
+  s.asked = (s.asked || []).filter((key) => Number(key.split('-')[0]) <= s.page)
   if (s.page < 5) s.plan = []
   if (s.page < 6) s.growth = 'stay'
   if (s.page < 7) s.crisis = []
@@ -2192,13 +2327,21 @@ root.addEventListener('input', (e) => {
   if (e.target.dataset.r) return saveField(e.target.dataset.r, e.target.value)
   const k = e.target.dataset.cash
   if (!k) return
-  s.amount[k] = Math.min(999999, +String(e.target.value).replace(/\D/g, '') || 0)
-  invalidate()
+  const { value, selectionStart, selectionEnd } = e.target
+  const amount = parseDollars(value)
+  s.invalidCash ??= {}
+  if (amount === null) s.invalidCash[k] = value
+  else delete s.invalidCash[k]
+  if (s.amount[k] !== (amount ?? 0)) {
+    s.amount[k] = amount ?? 0
+    if (s.page === 3 && s.contractView?.amounts) s.contractView.amounts[k] = s.amount[k]
+    invalidate()
+  }
   render()
   const field = root.querySelector('[data-cash="' + k + '"]')
+  field.value = value
   field.focus({ preventScroll: true })
-  const end = field.value.length
-  field.setSelectionRange?.(end, end)
+  field.setSelectionRange(selectionStart, selectionEnd)
 })
 document.addEventListener('click', (e) => {
   if (
@@ -2207,19 +2350,28 @@ document.addEventListener('click', (e) => {
     e.target.closest('[data-w]')
   ) {
     const pin = e.target.closest('.pin')
-        if (worldClick(e)) {
-      if (s.page !== 1) return show('Мир игры', worldHtml())
+    if (worldClick(e)) {
+      if (s.page === 1 && e.target.closest('[data-w="tab:map"]')) s.meetingsList = false
+      if (s.page !== 1) {
+        show('Мир игры', worldHtml())
+        return focusPerson(e, modal)
+      }
       render()
+      if (e.target.closest('[data-w^="tab:"]')) root.querySelector('main').scrollTop = 0
+      focusPerson(e, root)
       if (pin)
         (
           root.querySelector('.wcard [data-a]') ||
           root.querySelector('.wcard .wclose')
-        )?.focus({ preventScroll: true })
+        )?.focus({ preventScroll: !matchMedia('(max-width: 800px)').matches })
       return
     }
   }
-  if (modal.open && modal.querySelector('.world') && worldClick(e))
-    return show('Мир игры', worldHtml())
+  if (modal.open && modal.querySelector('.world') && worldClick(e)) {
+    show('Мир игры', worldHtml())
+    if (e.target.closest('[data-w^="tab:"]')) modal.scrollTop = 0
+    return focusPerson(e, modal)
+  }
   const b = e.target.closest('button[data-e]')
   if (!b) return
   if (b.dataset.e === 'signout')
@@ -2245,5 +2397,6 @@ root.addEventListener('drop', (e) => {
   )
     click('line:' + target.dataset.drop)
 })
+watchScroll(root, modal)
 flush()
 gate(root, () => render())

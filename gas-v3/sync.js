@@ -27,6 +27,7 @@ export function packet(kind, { s, v, decisions, reflection }) {
       terms: s.terms,
       grant: s.grant,
       years: s.years,
+      delay: s.delay,
       orders: s.orders,
       work: s.work,
       hire: s.hire,
