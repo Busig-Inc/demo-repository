@@ -1886,3 +1886,74 @@ header>*{flex:0 0 auto}
 .cover .talk .primary[disabled]{opacity:.5;cursor:not-allowed}
 .looks{display:flex;gap:10px;flex-wrap:wrap}
 .look{width:68px;height:68px}
+
+.pick{margin:4px 0 8px;font-weight:650;color:var(--green);font-size:.92em}
+.pagecount{margin:14px 0 0;font-weight:600;color:var(--green);font-size:.9em}
+.preparation .foldbtn{margin:0;white-space:nowrap}
+.preparation.folded{justify-content:flex-start;padding:6px 0}
+.daysleft small{display:block;max-width:42ch;font-size:12px;line-height:1.35}
+.cover.evening{margin:0 calc(-1 * var(--pad));padding-left:var(--pad);padding-right:var(--pad);background:#15221c;color:#f4f1e8}
+.cover.evening:before{background-image:linear-gradient(90deg,#15221c 2%,rgba(21,34,28,.55) 55%,rgba(21,34,28,.7)),var(--lab);inset:0;width:100%}
+.cover.evening>div{background:none}
+.cover.evening h1,.cover.evening p,.cover.evening .setting{color:#f4f1e8}
+.cover.evening .tag,.cover.evening .pick{color:#a9d8b8}
+.cover.evening .ark p,.cover.evening .choice,.cover.evening .choice *,.cover.evening .me,.cover.evening .end,.cover.evening .end b{color:var(--ink)}
+.cover.evening .ark p,.cover.evening .end{background:#fff;border-radius:12px;padding:10px 14px}
+.cover.evening .link{color:#a9d8b8}
+.cover.evening .primary{background:#f4f1e8;border-color:#f4f1e8;color:#15221c}
+/* списки мира: не центрировать по высоте, иначе верх обрезается и до него не долистать */
+.wmain .world:has(.people, .wgrid, .words, .role){display:block;height:auto;min-height:100%}
+/* на последней карточке под разбором есть подпись: она идёт вниз, а не сбоку */
+article:has(> .caseflow) > .caseflow{flex-direction:column}
+
+dialog.wide{max-width:min(880px,94vw)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.tile{border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;background:var(--wash)}
+.tile b{display:block;font-size:.82em;color:var(--soft);font-weight:550}
+.tile span{display:block;margin-top:6px;font-size:1.15em;font-weight:650}
+.row.plus strong{color:var(--green)}
+.row.minus strong{color:var(--warn)}
+.row.total{border-top:2px solid var(--ink);font-weight:650}
+.row span small{display:block;font-size:.86em}
+
+.actsum{border:2px solid var(--green)}
+.actsum h3{margin:0 0 8px;font-size:1em}
+.mixbar{display:flex;height:18px;border-radius:8px;overflow:hidden;gap:2px}
+.mixkey{display:flex;flex-wrap:wrap;gap:16px;margin-top:8px;font-size:.9em}
+.mixkey i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.actsum .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tile small{display:block;margin-top:3px;font-size:.84em;color:var(--soft)}
+.actsum details{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-top:8px}
+.actsum table{margin-top:8px}
+@media (max-width:800px){.actsum .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.pin.locked i::after{content:'🔒';position:absolute;top:-8px;right:-8px;font-size:12px}
+.pin.locked i{position:relative;background:#c9c9c2}
+.newshead{margin-top:4px}
+.news{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-bottom:14px}
+.event{margin:0;padding:12px 14px;border-radius:10px;border:1px solid var(--line);border-left:5px solid var(--warn);background:#fffaf5;max-width:none}
+.event.good{border-left-color:var(--green);background:var(--wash)}
+.eventtop{display:flex;justify-content:space-between;gap:10px}
+.event.bad .eventtop strong{color:var(--warn)}.event.good .eventtop strong{color:var(--green)}
+.event p{margin:6px 0;font-size:.93em;color:var(--ink)}.event small{color:var(--soft)}
+.doc.k-letter{background:#fff;border:1px solid #c9ccc4;border-top:6px double var(--green);border-radius:2px;box-shadow:0 2px 6px #0000000f}
+.doc.k-note{background:#fdf3bd;border:0;border-radius:2px 2px 18px 2px;box-shadow:2px 4px 10px #00000022;transform:rotate(-.4deg);padding:12px 14px}
+.doc.k-contract{background:#fffdf8;border:1px solid var(--ink);border-radius:0;font-family:Georgia,serif;padding:14px 18px}
+.doc.k-contract b{text-transform:uppercase;letter-spacing:.04em;font-size:.86em;border-bottom:1px solid var(--ink);display:block;padding-bottom:6px}
+.doc.k-mail{background:#eef3f8;border:1px solid #b9c8d8;border-radius:16px 16px 16px 2px;padding:12px 16px}
+.hero.desk:before,.hero.factory:before,.hero.company:before{background-size:cover;background-position:center}
+.hero.desk:before{background-image:linear-gradient(90deg,var(--paper),transparent 45%),var(--desk)}
+.hero.factory:before{background-image:linear-gradient(90deg,var(--paper),transparent 45%),var(--factory)}
+.hero.company:before{background-image:linear-gradient(90deg,var(--paper),transparent 45%),var(--company,var(--lab))}
+.hero.scene{min-height:clamp(150px,24vh,260px)}
+
+.preparation.folded .daysleft small,.preparation.folded .daysleft .bars{display:none}
+
+.reflblocks{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px;align-items:stretch}
+.reflblocks .panel{margin:0;display:flex;flex-direction:column}
+.reflblocks .ask{display:flex;flex-direction:column;flex:1;gap:10px;margin:0}
+.reflblocks .ask span{min-height:3.2em}
+
+main .reflblocks textarea{height:auto;min-height:170px;flex:1}
+.eventwho{display:flex;gap:10px;align-items:flex-start}.eventwho .avatar{flex:none;width:44px}.eventwho p{margin-top:0}
+.eventtop strong{white-space:nowrap}

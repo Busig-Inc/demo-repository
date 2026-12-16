@@ -19,7 +19,7 @@ export const CRITERIA = [
     true,
     'О лаборатории знают в отрасли: были доклад и конференция.',
     'О лаборатории знают отдельные партнёры, но широкой известности нет.',
-    'О лаборатории не знают за пределами института.',
+    'О лаборатории не знают за пределами университета.',
   ],
   [
     'science',
@@ -41,7 +41,7 @@ export const CRITERIA = [
     'rights',
     'Права и свобода',
     false,
-    'Права остаются у института, можно работать с разными партнёрами, улучшения и режимы остаются у лаборатории.',
+    'Права остаются у университета, можно работать с разными партнёрами, улучшения и режимы остаются у лаборатории.',
     'Права не отчуждены, но есть ограничения.',
     'Права на технологию отданы.',
   ],
@@ -112,6 +112,11 @@ export function verdict(m, s) {
           ? 1
           : 0,
   }
+  // Пропущенные встречи при своей второй установке: сильного итога без них не бывает
+  const noLena = !m.pure && !s.visits.includes('lena')
+  const noUni = !m.pure && !s.visits.includes('uni')
+  if (noLena) v.team = Math.min(v.team, 1)
+  if (noUni) v.rights = Math.min(v.rights, 1)
   const total = sum(Object.values(v))
   const core = CRITERIA.filter((c) => c[2]).map((c) => v[c[0]])
   // Тупик: деньги на продолжение закончились. Положительная касса тему не закрывает.
@@ -119,7 +124,7 @@ export function verdict(m, s) {
   const moves = v.impl >= 1 || v.visible >= 1
   const level = dead
     ? LEVELS.dead
-    : v.divers > 0 && core.every((x) => x === 2) && total >= 12
+    : v.divers > 0 && core.every((x) => x === 2) && total >= 12 && !noLena && !noUni
       ? LEVELS.strong
       : v.divers >= 1 && moves
         ? LEVELS.good
@@ -134,7 +139,7 @@ export function verdict(m, s) {
   const deadText = dead
     ? partner
       ? 'Денег на свою тему не осталось. Часть людей уходит, остальные работают по задачам компании.'
-      : 'Платежи превысили доступные средства. Институт закрывает тему.'
+      : 'Платежи превысили доступные средства. Университет закрывает тему.'
     : ''
   const items = CRITERIA.map(([id, name, main, t2, t1, t0]) => ({
     id,
@@ -146,6 +151,10 @@ export function verdict(m, s) {
   const update = (id, text) => {
     items.find((item) => item.id === id).text = text
   }
+  if (noLena && v.team === 1)
+    update('team', 'Обслуживание второй установки с Леной не обсудили, и она работает за двоих.')
+  if (noUni && v.rights === 1)
+    update('rights', 'Договор заранее не согласовали у проректора: кто чем владеет, до конца не ясно.')
   update(
     'divers',
     share

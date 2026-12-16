@@ -33,6 +33,10 @@ export function packet(kind, { s, v, decisions, reflection }) {
       plan: s.plan,
       growth: s.growth,
       crisis: s.crisis,
+      fork: s.fork,
+      obstacle: s.obstacle,
+      guess: s.guess,
+      pick: s.pick,
     },
     reflection: reflection || {},
   }
@@ -94,4 +98,28 @@ export function download(p) {
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
+
+/** Отметки о ходе игры для ведущего: кто на каком шаге, что выбрал и что с деньгами. */
+const LIVE = 'afg.live'
+let lastMark = ''
+export function progress(data) {
+  const p = getPlayer()
+  if (!p) return
+  const mark = JSON.stringify([p.id, data.step, data.decisions, data.balance, data.events])
+  if (mark === lastMark) return
+  lastMark = mark
+  const row = {
+    version: VERSION,
+    kind: 'progress',
+    at: new Date().toISOString(),
+    player: { id: p.id, name: p.name, group: p.group },
+    ...data,
+  }
+  try {
+    const all = JSON.parse(localStorage.getItem(LIVE)) || {}
+    all[p.id] = { ...row, started: all[p.id]?.started || row.at }
+    localStorage.setItem(LIVE, JSON.stringify(all))
+  } catch {}
+  if (CONFIG.sheetUrl) post(row).catch(() => {})
 }

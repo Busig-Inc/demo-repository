@@ -164,7 +164,7 @@ ${errors.consent ? `<small class="hint warn cerr" role="alert">${errors.consent}
     frame(
       `<div class="cover ${s.art}"><div>${s.tag ? `<span class="tag">${s.tag}</span>` : `<span class="tag">Шаг ${step} из ${total}</span>`}<h1>${s.title}</h1>${s.text ? `<p>${esc(s.text)}</p>` : ''}${s.quote ? `<blockquote>${esc(s.quote)}</blockquote>` : ''}${body}</div></div>`,
       foot(
-        `<button data-e="back" class="quiet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m7-7-7 7 7 7"/></svg>${E.nav.back}</button><button data-e="skip" class="link">${E.nav.skip}</button>`,
+        `<button data-e="back" class="quiet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m7-7-7 7 7 7"/></svg>${E.nav.back}</button>${onboarded() ? `<button data-e="skip" class="link">${E.nav.skip}</button>` : ''}`,
         `<button data-e="next" class="primary">${step === total ? E.nav.start : E.nav.next}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></button>`,
       ),
     )

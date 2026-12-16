@@ -13,6 +13,7 @@ import {
   entries,
   money,
   sum,
+  needs,
 } from './model.js'
 import { E } from './entry.texts.js'
 import { meetingBody, lead, inbox, eventOf, ask, MEET } from './scenes.js'
@@ -33,14 +34,14 @@ import { talkHtml, talkDone, rushed } from './prologue.js'
 import { gate, playerChip, helpBody, signOutBody, signOut } from './entry.js'
 import { factsBody, factsLine, BY_PAGE } from './facts.js'
 import { resourceRoot } from './resources.js'
-import { largestShare, verdict, verdictHtml } from './verdict.js'
+import { verdict, verdictHtml } from './verdict.js'
 import {
   reflectionHtml,
   saveField,
   loadReflection,
   clearReflection,
 } from './reflection.js'
-import { packet, send, flush, download } from './sync.js'
+import { packet, send, flush, download, progress } from './sync.js'
 const root = document.querySelector('#game'),
   modal = document.querySelector('dialog')
 const key = 'afg.gas.v3'
@@ -103,7 +104,7 @@ const titles = [
   'Ваш путь',
   'Итоги лаборатории',
   'Сравнение с историей',
-  'Кейс 02',
+  'Конец игры',
 ]
 const icons = {
   inv: 'M3 9c0-4 12-4 12 0s-12 4-12 0v9c0 4 12 4 12 0V9M3 13q6 5 12 0M11 5c0-4 11-4 11 0s-7 3-7 3M22 5v10q0 3-7 3',
@@ -137,6 +138,7 @@ const split = (a, b) =>
 const bars = (n, total) =>
   `<div class="bars">${Array.from({ length: total }, (_, i) => `<i class="${i < n ? 'fill' : ''}"></i>`).join('')}</div>`
 const dayWord = (n) => n + (n % 10 === 1 && n % 100 !== 11 ? ' день' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? ' дня' : ' дней')
+const pickLabel = (t) => `<p class="pick">${t}</p>`
 const spend = (days, cost) => 'Займёт ' + dayWord(days) + (cost ? ', стоит ' + money(cost) : ', бесплатно')
 const titleOf = (i) =>
   i === 7 && !m.production ? 'Как сохранить исследования?' : titles[i]
@@ -188,6 +190,7 @@ function diary() {
     if (!id) continue
     const added = s.visits.includes(id)
     pin.classList.toggle('planned', added)
+    pin.classList.toggle('locked', !added && !!needs[id] && !s.visits.includes(needs[id][0]))
     pin.classList.toggle(
       'unavailable',
       !added && locks(s, 'visits', id).length > 0,
@@ -225,11 +228,14 @@ function diary() {
     ) +
     '</div>'
   return (
-    '<div class="preparation"><h1>' +
+    '<div class="preparation' + (s.hidePrep ? ' folded' : '') + '"><h1>' +
     titles[1] +
     '</h1>' +
     daysLeft() +
-    (s.done.length
+    btn('prep', s.hidePrep ? 'Показать подсказку' : 'Скрыть подсказку', 'link foldbtn') +
+    (s.hidePrep
+      ? ''
+      : s.done.length
       ? '<b>Вы побывали на встречах: ' +
         s.done.length +
         '. Вот что вы узнали и чем за это заплатили.</b><ul class="gains">' +
@@ -266,7 +272,7 @@ function daysLeft() {
     money(m.wallet) +
     ' из 1 500 $</span>' +
     bars(total - m.days, total) +
-    '</div>'
+    '<small>Тратить всё не обязательно: перейти к деньгам можно в любой момент. Неистраченные деньги останутся на счёте лаборатории.</small></div>'
   )
 }
 function mailbox() {
@@ -333,7 +339,7 @@ function meeting(k) {
   if (s.page === 1 && placeOf[k]) focusPlace(placeOf[k])
 }
 const GUESS = [
-  ['inst', 'Бюджет института', 'Попросить институт добавить денег'],
+  ['inst', 'Бюджет университета', 'Попросить университет добавить денег'],
   ['grant', 'Научный фонд', 'Подать заявку на грант'],
   ['partner', 'Промышленная компания', 'Предложить сотрудничество предприятию отрасли'],
   ['investor', 'Частный инвестор', 'Найти человека, который вложит свои деньги'],
@@ -344,17 +350,17 @@ function guessStep() {
   const g = s.guess || []
   return (
     hero(
-      'Прежде чем смотреть предложения, подумайте сами. Допустим, Аркадий ничего не предлагал, и вам нужно найти деньги на вторую установку. Куда лаборатория пошла бы в первую очередь? Выберите до трёх вариантов. Потом вы увидите, что на самом деле можно получить и на каких условиях.',
+      'Прежде чем смотреть предложения, подумайте сами. Допустим, Аркадий ничего не предлагал, и вам нужно найти деньги на вторую установку. Куда лаборатория пошла бы в первую очередь? Выберите от 1 до 4 вариантов. Потом вы увидите, что на самом деле можно получить и на каких условиях.',
       'plain',
       'Где вы стали бы искать деньги',
     ) +
     estimateCard() +
     panel(
-      'Ваши варианты · ' + g.length + ' из 3',
+      'Выберите от 1 до 4 · отмечено ' + g.length,
       GUESS.map(([k, n, d]) =>
-        choice('guess:' + k, n, d, g.includes(k), g.length >= 3 && !g.includes(k) ? [[2, 'Выбрано три варианта. Снимите один, чтобы выбрать другой']] : []),
+        choice('guess:' + k, n, d, g.includes(k), g.length >= 4 && !g.includes(k) ? [[2, 'Выбрано четыре варианта. Снимите один, чтобы выбрать другой']] : []),
       ).join('') +
-        btn('guessdone', g.length ? 'Показать предложения' : 'Не знаю, показать предложения', 'primary'),
+        btn('guessdone', g.length ? 'Показать предложения' : 'Отметьте хотя бы один вариант', 'primary', !g.length),
     )
   )
 }
@@ -428,6 +434,7 @@ function budget() {
         )
       : '') +
     grid(estimateCard() + offerComparison(), 2) +
+    pickLabel('Выберите 1 или 2 источника') +
     split(
       grid(
         list(funds, (k, [name, d, max]) =>
@@ -498,7 +505,8 @@ function contract(k) {
     const count = terms[k].filter(([id]) => s.terms.includes(id)).length
     return (
       panel(
-        'Проект договора: можно изменить до двух условий · ' + count + ' из 2',
+        'Проект договора',
+        pickLabel('Выберите правки: от 0 до 2 · отмечено ' + count) +
         terms[k]
           .map(([id, y, n]) =>
             choice(
@@ -555,6 +563,7 @@ function contract(k) {
   if (k === 'grant')
     return panel(
       'Программа · два года',
+      pickLabel('Выберите одну программу') +
       list(grants, (id, [name, total, d]) =>
         choice('grant:' + id, name, money(total) + ' · ' + d, s.grant === id),
       ) +
@@ -572,6 +581,7 @@ function contract(k) {
   if (k === 'loan')
     return panel(
       title,
+      pickLabel('Выберите срок займа') +
       grid(
         [2, 5]
           .map((n) =>
@@ -601,6 +611,7 @@ function contract(k) {
   if (k === 'orders')
     return panel(
       title,
+      pickLabel('Выберите один вариант') +
       choice(
         'orders:big',
         'Один договор',
@@ -615,7 +626,7 @@ function contract(k) {
         ),
     )
   return panel(
-    'План института',
+    'План университета',
     note(
       'Базовый бюджет покрывает зарплаты и реактивы. Производство отложено, обязательств перед покупателями нет.',
     ),
@@ -645,7 +656,7 @@ function offerComparison() {
           : 'С третьего квартала',
         'Исследования и до 4 000 $ на установку',
         'Отчётность по заявке',
-        'Права остаются у института',
+        'Права остаются у университета',
         'Расходы раньше траншей',
       ],
     ],
@@ -720,65 +731,142 @@ function offerComparison() {
       ),
   )
 }
-function actStatus(act) {
+/** Итоги акта: из чего складываются деньги за квартал, семь показателей и бюджет по годам. */
+function actSummary(act) {
+  const last = m.reports.at(-1),
+    next = m.reports[0]
+  const r = act === 3 ? last : next
+  const parts = (
+    m.pure && act === 1
+      ? []
+      : act === 1
+        ? [
+            ['Продажа газа', m.margin],
+            ['Грант', m.grantQ],
+            ['Заводские заказы', Math.max(0, m.orderNet)],
+          ]
+        : [
+            [m.license ? 'Роялти' : 'Продажа газа', r.sales],
+            ['Гранты', r.aid],
+            ['Новая разработка', r.development],
+          ]
+  ).filter(([, v]) => v > 0)
+  const income = sum(parts.map(([, v]) => v))
+  const expense = act === 1 ? m.overhead + m.debt : r.expenses
   const reserve = act === 1 ? m.pre.at(-1) : act === 2 ? m.cash : m.bank
-  const costs = act === 3 ? m.reports.at(-1).expenses : m.overhead + m.debt
-  const sources =
-    act === 3
-      ? ['sales', 'aid', 'development'].map((key) =>
-          sum(m.reports.map((r) => r[key])),
-        )
-      : s.funds.map((key) => s.amount[key] || 0)
-  const total = sum(sources)
-  const largest =
-    act === 3
-      ? largestShare(m, s) + '%'
-      : total
-        ? Math.round((Math.max(...sources) * 100) / total) + '%'
-        : '—'
-  return panel(
-    'Состояние лаборатории · акт ' + ['I', 'II', 'III'][act - 1],
-    grid(
-      row('Остаток', money(reserve)) +
-        row(
-          'Запас при текущих расходах',
-          costs
-            ? ((Math.max(0, reserve) * 3) / costs).toFixed(1) + ' мес.'
-            : 'Нет регулярных расходов',
-        ) +
-        row('Крупнейший источник', largest) +
-        row(
-          'Команда',
-          act === 3 && m.bank < 0
-            ? 'Риск ухода сотрудников'
-            : s.hire
-              ? '6 из 6 и двое новых'
-              : '6 из 6',
-        ) +
-        row(
-          'Время на исследования',
-          (act === 3 ? m.endScience : m.science) + '%',
-        ) +
-        row(
-          'Права',
-          act > 1 && m.transfer
-            ? 'Проданы партнёру'
-            : m.shared
-              ? 'Общие'
-              : m.exclusive
-                ? 'Институт · эксклюзивность'
-                : 'У института',
-        ) +
-        row(
-          'Готовность технологии',
-          act > 1 && (m.license || m.transfer)
-            ? 'Передана в применение партнёру'
-            : m.pure
-              ? 'Лабораторный образец'
-              : 'Пилотное производство',
-        ),
-      2,
+  const top = [...parts].sort((x, y) => y[1] - x[1])[0]
+  const pct = (v) => Math.round((v * 100) / income)
+  const once = sum(s.funds.filter((k) => ['inv', 'loan', 'industry'].includes(k)).map((k) => s.amount[k] || 0))
+  const tile = (name, value, sub = '') =>
+    `<div class="tile"><b>${name}</b><span>${value}</span>${sub ? `<small>${sub}</small>` : ''}</div>`
+  const tiles = [
+    tile(
+      'Финансовый резерв',
+      money(reserve),
+      reserve < 0 ? 'дефицит' : expense ? Math.floor((reserve * 3) / expense) + ' мес. работы' : 'регулярных расходов нет',
     ),
+    tile('Крупнейший источник', top ? pct(top[1]) + '%' : '—', top ? top[0] : 'только базовый бюджет'),
+    tile('Доход и расход в квартал', money(income), 'расход ' + money(expense)),
+    tile(
+      'Научная команда',
+      reserve < 0 ? 'под угрозой' : s.hire ? '8 человек' : '6 из 6',
+      reserve < 0 ? 'платить нечем' : s.hire ? 'наняли двоих' : 'все на месте',
+    ),
+    tile('Время на исследования', (act === 3 ? m.endScience : m.science) + '%', 'времени группы'),
+    tile(
+      'Права',
+      act > 1 && m.transfer ? 'проданы партнёру' : m.shared ? 'общие с Аркадием' : 'у университета',
+      m.exclusive ? 'работать можно только с одним партнёром' : '',
+    ),
+    tile(
+      'Технология',
+      act > 1 && (m.license || m.transfer)
+        ? 'Передана партнёру'
+        : m.pure
+          ? 'Лабораторный образец'
+          : act === 3 && !m.run
+            ? 'Производство закрыто'
+            : 'Опытное производство',
+      once ? 'разовых поступлений ' + money(once) : '',
+    ),
+  ]
+  const colors = ['var(--green)', '#c99a3b', '#5b7c99']
+  const bar = income
+    ? `<div class="mixbar">${parts.map(([, v], i) => `<i style="flex-grow:${v};background:${colors[i]}"></i>`).join('')}</div><div class="mixkey">${parts.map(([n, v], i) => `<span><i style="background:${colors[i]}"></i>${n} ${pct(v)}%</span>`).join('')}</div>`
+    : note('Регулярных доходов от проекта нет. Зарплаты и реактивы покрывает базовый бюджет университета.')
+  const yearRows = (label, inc, out, left) =>
+    `<tr><th scope="row">${label}</th><td>${money(inc)}</td><td>${money(out)}</td><td>${money(left)}</td></tr>`
+  const firstYear = Object.values(m.preFlows)
+  const years = [
+    yearRows(
+      act === 1 ? 'Первый год' : 'Первый год работы',
+      sum(firstYear.filter((v) => v > 0)),
+      -sum(firstYear.filter((v) => v < 0)),
+      m.pre.at(-1),
+    ),
+    ...(act === 3
+      ? [0, 4].map((start, i) => {
+          const q = m.reports.slice(start, start + 4)
+          return yearRows(
+            'Год ' + (i + 2),
+            sum(q.map((x) => x.income)),
+            sum(q.map((x) => x.expenses)),
+            q.at(-1).bank,
+          )
+        })
+      : []),
+  ]
+  const flows =
+    act === 1
+      ? { 'Перед запуском': m.pre.at(-1) - sum(Object.values(m.preFlows)), ...m.preFlows }
+      : act === 2
+        ? Object.fromEntries(
+            [
+              ['После первого года', m.pre.at(-1)],
+              ...s.plan.map((k) => [plans[k][0], -m.price(k)]),
+              ['Резерв из доплат', s.plan.includes('reserve') ? 2000 : 0],
+              ...m.events.filter((e) => e.act === 2).map((e) => [e.title, e.amount]),
+              ['Решение о расширении', m.cash - m.scale],
+            ].filter(([, v]) => v),
+          )
+        : m.flows
+  const happened = m.events.filter((e) => e.act === act)
+  const news = happened.length
+    ? '<h3 class="newshead">Что случилось и почему</h3><div class="news">' +
+      happened
+        .map(
+          (e) =>
+            `<article class="event ${e.amount > 0 ? 'good' : 'bad'}"><div class="eventtop"><b>${e.title}</b><strong>${e.amount ? signed(e.amount) : 'без денег'}</strong></div><div class="eventwho">${faceOf(e.who, e.amount > 0 ? 1 : 4, 'sm')}<p><em>${e.who}.</em> ${e.text}</p></div><small>Почему: ${e.why}.</small></article>`,
+        )
+        .join('') +
+      '</div>'
+    : ''
+  return panel(
+    'После акта ' + ['I', 'II', 'III'][act - 1],
+    news +
+    '<h3>Из чего складываются деньги за квартал</h3>' +
+      bar +
+      `<div class="tiles">${tiles.join('')}</div>` +
+      `<details><summary>Бюджет лаборатории по годам</summary><table><thead><tr><th></th><th>Пришло</th><th>Ушло</th><th>Остаток</th></tr></thead><tbody>${years.join('')}</tbody></table></details>` +
+      `<details><summary>Откуда взялся остаток</summary>${ledger(flows, act === 3)}<div class="row total"><span>Осталось на счёте</span><strong>${money(reserve)}</strong></div></details>`,
+    'actsum',
+  )
+}
+const OBSTACLE = [
+  ['teach', 'Взять студентов на практику', 'Практикум занимает десятую часть времени группы в квартал. Это время уходит у опытов.'],
+  ['equip', 'Оплатить учебный стенд', '800 $ разово из денег лаборатории.'],
+  ['wait', 'Вынести вопрос на ректорат', 'Ничего не уступаете, но ждёте решения: запуск установки сдвигается на квартал.'],
+]
+function obstaclePanel() {
+  return panel(
+    'Препятствие: проректор по учебной работе',
+    docCard([
+      'Проректор по учебной работе',
+      'Возражение',
+      '«У нас университет, и главное здесь обучение студентов. Ваша установка для учёбы ничего не даёт. Пока это так, вторую я согласовывать не буду».',
+    ]) +
+      pickLabel('Выберите один способ договориться. Без этого договор не подпишут') +
+      OBSTACLE.map(([k, n, d]) => choice('obstacle:' + k, n, d, s.obstacle === k)).join(''),
   )
 }
 function contracts() {
@@ -787,7 +875,7 @@ function contracts() {
       hero(
         'Проректор приглашает вас обсудить план на год.',
         'team',
-        'Совещание в институте',
+        'Совещание в университете',
       ) +
       panel(
         'Проректор',
@@ -800,10 +888,11 @@ function contracts() {
         ? 'Проект договора лежит на столе. Можно изменить до двух условий, остальные останутся как в проекте. Можно и принять проект целиком. Рядом с каждым условием показана формулировка из проекта.'
         : 'Сверьте обязательства с записями встреч и подтвердите план работы.',
     ) +
+    obstaclePanel() +
     s.funds
       .map(
         (k) =>
-          `<div class="grid n2">${contract(k)}${terms[k] ? '' : panel('Книжка', book())}</div>`,
+          `<div class="grid n2">${contract(k)}${terms[k] || k !== s.funds.find((x) => !terms[x]) ? '' : panel('Книжка', book())}</div>`,
       )
       .join('')
   )
@@ -829,7 +918,8 @@ function schedule() {
           'Распределение времени',
           m.pure
             ? note('Все десять блоков остаются на опыты.')
-            : grid(
+            : pickLabel('Выберите долю времени на клиентов') +
+              grid(
                 [3, 5, 7]
                   .map((n) =>
                     choice(
@@ -845,8 +935,10 @@ function schedule() {
                 bars(s.work, 10) +
                 row('Исследования', m.science + '%') +
                 (selected('grant')
-                  ? row('Работа для фонда', 100 - s.work * 10 - m.science + '%')
+                  ? row('Работа для фонда', m.grantTime + '%') +
+                (s.obstacle === 'teach' ? row('Практикум для студентов', '10%') : '')
                   : '') +
+                pickLabel('По желанию') +
                 choice(
                   'hire',
                   'Нанять двух сотрудников',
@@ -905,6 +997,7 @@ function develop() {
     hero(
       'Выберите до четырёх действий. Расходы списываются сразу. Поданные заявки ещё не означают получение патента.',
     ) +
+    pickLabel('Выберите от 0 до 4 дел') +
     split(
       grid(
         list(plans, (k, [name, , d]) =>
@@ -950,6 +1043,7 @@ function expand() {
         : 'Директор открывает годовой отчёт. «Какой следующий шаг мы можем себе позволить?»',
       m.known ? 'klaus' : 'team',
     ) +
+    pickLabel('Выберите один вариант') +
     split(
       grid(list(growth, (k, [name, d]) => option('growth', k, name, d))),
       panel(
@@ -1024,6 +1118,7 @@ function crisis() {
       !m.production ? 'lab' : 'crisis',
       !m.production ? 'Как сохранить исследования?' : titles[7],
     ) +
+    pickLabel('Выберите 1 или 2 действия') +
     split(
       grid(
         list(actions, (k, [n, d]) =>
@@ -1090,7 +1185,7 @@ const answers = () => [
             ? s.years + ' г. по ' + money(m.debt)
             : k === 'orders'
               ? money(m.orders) + ' в квартал'
-              : 'Бюджет института',
+              : 'Бюджет университета',
     )
     .join(' / '),
   m.science +
@@ -1125,7 +1220,7 @@ function epilogue() {
   const endingText = v.dead
     ? v.deadText
     : m.transfer
-      ? 'Покупатель получил исключительное право. Выплату получает институт, лаборатория тратит её по смете.'
+      ? 'Покупатель получил исключительное право. Выплату получает университет, лаборатория тратит её по смете.'
       : m.license
         ? 'Лаборатория получает отчисления за продажи партнёра и продолжает исследования.'
         : s.crisis.includes('sell')
@@ -1225,6 +1320,50 @@ function path() {
     ) + grid(stops.join(''), 3)
   )
 }
+const signed = (v) => (v > 0 ? '+' : '−') + money(Math.abs(v))
+const ledger = (flows, sorted) =>
+  (sorted ? Object.entries(flows).sort((a, b) => b[1] - a[1]) : Object.entries(flows))
+    .map(([n, v]) => `<div class="row ${v > 0 ? 'plus' : 'minus'}"><span>${n}</span><strong>${signed(v)}</strong></div>`)
+    .join('')
+/** Потери и упущенное в цифрах: считаются из тех же решений, что и остаток. */
+function losses() {
+  const list = []
+  const total = m.first + 11
+  if (s.obstacle === 'teach' && !m.pure)
+    list.push(['Практикум для студентов', '10% времени', 'цена согласия проректора по учебной работе'])
+  if (m.stand) list.push(['Учебный стенд', money(m.stand), 'цена согласия проректора по учебной работе'])
+  if (s.obstacle === 'wait' && !m.pure)
+    list.push(['Ожидание ректората', '1 кв.', 'запуск сдвинулся, пока решали спор с проректором'])
+  m.events
+    .filter((e) => e.amount < 0)
+    .forEach((e) => list.push([e.title, money(-e.amount), e.why]))
+  if (!m.pure && m.lost > 0)
+    list.push(['Недопоставки покупателю', money(m.lost), 'не хватает времени: ' + (m.volume - m.output) + ' бал. в месяц не сделано'])
+  if (!m.pure && m.taken > 0)
+    list.push(['Доля партнёров в прибыли', money(m.taken), 'эти деньги заработала установка, но лаборатория их не получила'])
+  if (selected('loan'))
+    list.push(['Переплата банку', money(m.debt * s.years * 4 - s.amount.loan), 'заём ' + money(s.amount.loan) + ', вернуть нужно ' + money(m.debt * s.years * 4)])
+  if (!m.pure && m.first > 1)
+    list.push(['Время без продаж', m.first - 1 + ' кв.', 'установка ещё не зарабатывала'])
+  if (!m.pure && m.endScience < 40)
+    list.push(['Опыты', 'не хватает ' + (40 - m.endScience) + '% времени', 'Павел не заканчивает серию, защита сдвигается'])
+  if (m.pure)
+    list.push(['Покупатель', 'потерян', 'новых заказов лаборатория не берёт'])
+  if (m.transfer) list.push(['Права на технологию', 'проданы', 'отчислений с продаж больше не будет'])
+  return { list, total }
+}
+function lossPanel() {
+  const l = losses()
+  return panel(
+    'Чего это стоило за ' + l.total + ' кв.',
+    l.list.length
+      ? l.list.map(([n, v, why]) => `<div class="row minus"><span>${n}<small>${why}</small></span><strong>${v}</strong></div>`).join('')
+      : note('Заметных потерь нет: поставки выполнены, долгов нет, опыты идут.'),
+  )
+}
+function moneyPanel(flows, title, result, sorted = true) {
+  return panel(title, ledger(flows, sorted) + `<div class="row total"><span>Осталось на счёте</span><strong>${money(result)}</strong></div>`)
+}
 function results() {
   const cards = [
     [
@@ -1232,7 +1371,7 @@ function results() {
       'Источники средств',
       [
         ...s.funds.filter((k) => k !== 'science').map((k) => funds[k][0]),
-        m.run ? 'Продажи газа' : m.license ? 'Роялти' : 'Бюджет института',
+        m.run ? 'Продажи газа' : m.license ? 'Роялти' : 'Бюджет университета',
         m.transfer ? 'Разовая продажа прав' : '',
         s.crisis.includes('sell') ? 'Выкуп доли' : '',
         s.crisis.includes('research') ? 'Новая разработка' : '',
@@ -1243,7 +1382,7 @@ function results() {
         .filter(Boolean)
         .join(' · '),
     ],
-    [5, 'Известность', m.known ? 'Есть внешние контакты' : 'Внутри института'],
+    [5, 'Известность', m.known ? 'Есть внешние контакты' : 'Внутри университета'],
     [
       4,
       'Время на исследования',
@@ -1261,7 +1400,7 @@ function results() {
       'Права и свобода',
       m.transfer
         ? 'Проданы партнёру'
-        : (m.shared ? 'Общие права' : 'Права института') +
+        : (m.shared ? 'Общие права' : 'Права университета') +
           (m.exclusive ? ' · эксклюзивность' : ' · другие клиенты разрешены'),
     ],
     [
@@ -1276,7 +1415,8 @@ function results() {
     [6, 'Применение технологии', verdict(m, s).ending],
   ]
   return (
-    hero('Откройте карточку, чтобы увидеть решение и причины.', 'team') +
+    hero('Сначала деньги: что пришло, что ушло и чего это стоило. Дальше оценка и ваши решения, каждую карточку можно открыть.', 'team') +
+    grid(moneyPanel(m.flows, 'Откуда взялись деньги', m.bank) + lossPanel(), 2) +
     (!m.pure && m.production && m.output < m.volume
       ? panel(
           'Что обещано и что выполнено',
@@ -1317,21 +1457,22 @@ function history() {
   ]
   const last = CASE_COUNT // после последней карточки идут вопросы
   const p = Math.min(last, s.hp || 0)
-  const pager = `<div class="pager"><button data-a="hp:-1" class="quiet"${p === 0 ? ' disabled' : ''}>Назад</button><span>${p < last ? `${p + 1} из ${last}` : 'Рефлексия'}</span><button data-a="hp:1" class="primary"${p === last ? ' disabled' : ''}>Дальше</button></div>`
-  if (p === last) return reflectionHtml(reflStatus) + pager
+  const pager = `<p class="pagecount">${p < last ? `Сравнение ${p + 1} из ${last}` : 'Последний шаг: ваши выводы'}</p>`
+  if (p === last) return pager + reflectionHtml(reflStatus)
   return (
+    pager +
     (p === 0
       ? hero(
           'Так всё было на самом деле. Каждая карточка начинается с настоящего события из интервью, затем объясняет, что оно значит, и сравнивает его с вашим выбором. Оценок «верно» и «неверно» нет.',
           'team',
         )
       : '') +
-    caseHtml(mine, p) +
-    pager
+    caseHtml(mine, p)
   )
 }
-function second() {
-  return `<div class="cover desk"><div><span class="tag">В разработке</span><h1>Кейс 02</h1><p>Следующая история пока в разработке. Когда кейс будет готов, здесь появится новое прохождение.</p></div></div>`
+function finale() {
+  const v = verdict(m, s)
+  return `<div class="cover desk"><div><span class="tag">Конец игры</span><h1>Вы прошли кейс</h1><p>Ваш финал: ${v.ending}. Если вы играете на занятии, скачайте результат и передайте его ведущему.</p><div class="chips">${btn('refl:file', 'Скачать результат', 'quiet')}${btn('allcases', 'Выйти к списку кейсов', 'primary')}${btn('signout', 'Выйти из игры', 'quiet')}${btn('restart', 'Пройти заново', 'quiet')}</div></div></div>`
 }
 const screens = [
   intro,
@@ -1346,7 +1487,7 @@ const screens = [
   path,
   results,
   history,
-  second,
+  finale,
 ]
 const devLink = () =>
   new URLSearchParams(location.search).has('dev')
@@ -1388,9 +1529,15 @@ function paginate() {
 const hasEvent = (i) => i >= 2 && i <= 7 && inbox(s, m, i).length > 0
 const inEvent = (i) => hasEvent(i) && !(s.read || []).includes(i)
 /** Карточка документа или ответа: лицо отправителя, если оно есть. */
+const DOCKIND = {
+  letter: ['Институт', 'Университет', 'Проректор', 'Проректор по учебной работе', 'Бухгалтерия', 'Дирекция института', 'Дирекция университета'],
+  note: ['Лена', 'Павел', 'Книжка'],
+  contract: ['Аркадий', 'Банк', 'Промышленный партнёр', 'Научный фонд', 'Сотрудник фонда', 'Заводы', 'Завод'],
+}
+const docKind = (from) => Object.keys(DOCKIND).find((k) => DOCKIND[k].includes(from)) || 'mail'
 const docCard = ([from, subject, body], cls = '') => {
   const face = faceOf(from, 0, 'sm')
-  return `<div class="doc ${cls}${face ? ' hasface' : ''}">${face}<div><b>${from}. ${subject}</b><p>${body}</p></div></div>`
+  return `<div class="doc ${cls} k-${docKind(from)}${face ? ' hasface' : ''}">${face}<div><b>${from}. ${subject}</b><p>${body}</p></div></div>`
 }
 function eventHtml(i) {
   const [title, text] = eventOf(s, m, i)
@@ -1399,7 +1546,7 @@ function eventHtml(i) {
   const asked = s.asked || []
   const nAsked = qs.filter((_, k) => asked.includes(i + '-' + k)).length
   return (
-    hero(text, 'plain', title) +
+    hero(text, ({ 2: 'team', 3: 'desk', 4: 'factory', 5: 'lab', 6: 'klaus', 7: 'crisis' })[i] + ' scene', title) +
     panel(
       'Документы',
       docs
@@ -1423,7 +1570,8 @@ function eventHtml(i) {
       : '') +
     (i === 2 && s.talk?.[0] !== 2
       ? panel(
-          'Что вы решаете?',
+          'Ваш ход: что ответить',
+          pickLabel('Выберите один вариант') +
           [
             ['keep', 'Оставить всё как есть', 'Исследования продолжаются на базовом бюджете. Второй установки нет, новых заказов лаборатория не берёт.'],
             ['arkady', 'Принять предложение Аркадия', 'Обсудить условия и выбрать, откуда взять деньги на вторую установку. Аркадий остаётся одним из вариантов.'],
@@ -1483,7 +1631,8 @@ function render(reset = false) {
         m.total > 7200 ||
         s.funds.some((k) => !s.amount[k] || s.amount[k] > funds[k][2]))) ||
     (i === 3 &&
-      (m.co > m.wallet ||
+      ((!m.pure && !s.obstacle) ||
+        m.co > m.wallet ||
         (selected('inv') &&
           (!s.amount.inv || s.amount.inv > 7200 || m.total < 6000 || m.total > 7200)))) ||
     (i === 7 && !s.crisis.length) ||
@@ -1515,8 +1664,8 @@ function render(reset = false) {
     'Посмотреть свой путь',
     'К итогам лаборатории',
     'Сравнить с реальной историей',
-    'К итогам лаборатории',
-    'Вернуться к итогам лаборатории',
+    (s.hp || 0) >= CASE_COUNT ? 'Завершить игру' : (s.hp || 0) === CASE_COUNT - 1 ? 'К вашим выводам' : 'Дальше',
+    '',
   ][i]
   const why =
     i === 2 && !m.pure && !inEvent(i)
@@ -1533,10 +1682,17 @@ function render(reset = false) {
   const forkNeeded = i === 2 && inEvent(i) && s.talk?.[0] !== 2 && !s.fork
   const nextLabel = forkNeeded ? 'Выберите, что делать' : inEvent(i) ? 'К решению' : next
   root.innerHTML = `<header><strong>Архитектура финансирования</strong>${i >= 1 && i <= 7 ? worldTabs(i === 1) : '<span>Кейс 01 · Особо чистый газ</span>'}<div class="progress">${i > 0 && i < 8 ? 'Акт ' + (i < 5 ? 'I' : i < 7 ? 'II' : 'III') + ' · шаг ' : i > 7 ? 'Итоги' : 'Вступление'}${i > 0 && i < 8 ? bars(i, 7) + i + ' / 7' : ''}</div>${i >= 1 && i <= 7 ? '' : btn('worldopen', 'Мир', 'book')}${btn('allcases', 'Все кейсы', 'book')}${btn('help', 'Как играть', 'book')}${btn('facts', 'Факты', 'book')}${btn('book', icon('book') + ' Книжка', 'book')}${playerChip()}</header>
- <main class="${i === 1 ? 'planning' : ''}"><article>${i === 9 ? actStatus(3) : ''}${inEvent(i) ? eventHtml(i) : withExtras(i, screens[i]())}</article></main>
- <footer>${i ? btn('back', icon('back') + (i === 10 ? 'К карте пути' : 'Назад'), 'quiet') : devLink()}
+ <main class="${i === 1 ? 'planning' : ''}"><article>${i === 9 ? actSummary(3) : ''}${inEvent(i) ? eventHtml(i) : withExtras(i, screens[i]())}</article></main>
+ <footer>${i ? btn('back', icon('back') + (i === 10 ? 'К карте пути' : i === 12 ? 'К выводам' : 'Назад'), 'quiet') : devLink()}
  ${i === 1 ? btn('agenda', 'Ежедневник · ' + m.days + ' дн. · ' + money(m.wallet), 'quiet') : ''}<small role="status">${i === 3 && m.co > m.wallet ? 'Недостаточно денег для софинансирования' : why || resetNotice || (i > 0 && i < 8 ? 'Суммы и условия учебные' : '')}</small>
- ${i === 0 ? '' : btn('next', nextLabel + icon('next'), 'primary', disabled || forkNeeded)}</footer>`
+ ${i === 0 || i === 12 ? '' : btn('next', nextLabel + icon('next'), 'primary', disabled || forkNeeded)}</footer>`
+  progress({
+    step: s.page,
+    stepName: titles[s.page],
+    balance: s.page >= 8 ? m.bank : s.page >= 6 ? m.cash : s.page >= 4 ? m.pre.at(-1) : m.wallet,
+    decisions: s.page > 1 ? answers().slice(0, Math.min(s.page - 1, 7)) : [],
+    events: m.events.filter((e) => (e.act === 1 && s.page >= 5) || (e.act === 2 && s.page >= 7) || s.page >= 8).map((e) => e.title),
+  })
   paginate()
   root.querySelector('main').scrollTop = reset ? 0 : scroll
   try {
@@ -1547,11 +1703,12 @@ function render(reset = false) {
   }
 }
 function show(title, body) {
+  modal.classList.remove('wide')
   modal.setAttribute('aria-label', String(title).replace(/<[^>]+>/g, ''))
   modal.innerHTML = `<div class="top"><h2>${title}</h2>${btn('close', 'Закрыть', 'link')}</div>${body}`
   if (!modal.open) modal.showModal()
   modal.scrollTop = 0
-  if (modal.querySelector('.world, .agenda, .say')) return
+  if (modal.querySelector('.world, .agenda, .say, .actsum')) return
   if (modal.scrollHeight > modal.clientHeight + 1) {
     // заголовок не остаётся один внизу страницы: склеиваем его со следующим блоком
     for (const h of [...modal.children].slice(1)) {
@@ -1656,11 +1813,15 @@ function click(action) {
   if (op === 'guess') {
     s.guess = s.guess || []
     if (s.guess.includes(k)) s.guess = s.guess.filter((x) => x !== k)
-    else if (s.guess.length < 3) s.guess.push(k)
+    else if (s.guess.length < 4) s.guess.push(k)
     return render()
   }
   if (op === 'guessdone') {
     s.guessed = true
+    return render()
+  }
+  if (op === 'prep') {
+    s.hidePrep = !s.hidePrep
     return render()
   }
   if (op === 'docs') {
@@ -1764,9 +1925,13 @@ function click(action) {
     resetNotice = 'Сумма Аркадия возвращена к 6 000 $: на шаге 2 больше нельзя.'
     invalidate()
   }
+  if (op === 'back' && s.page === 11 && s.hp > 0) {
+    s.hp -= 1
+    return render(true)
+  }
   if (op === 'back') {
     const from = s.page
-    go({ 8: 7, 9: 8, 10: 9, 11: 10, 12: 10 }[s.page] ?? s.page - 1)
+    go({ 8: 7, 9: 8, 10: 9, 11: 10, 12: 11 }[s.page] ?? s.page - 1)
     if (from === 4 && s.funds.length > 1) {
       sheet = s.funds.length - 1
       render()
@@ -1778,18 +1943,22 @@ function click(action) {
   if (op === 'next') {
     if (s.page === 4 || s.page === 6) {
       const first = s.page === 4
-      return show(
-        first ? 'Прошёл год' : 'Работа продолжается',
+      show(
+        first ? 'Прошёл первый год' : 'Второй этап пройден',
         note(
           first
-            ? (m.pure
-                ? 'Прошёл год. Группа продолжала опыты на базовом бюджете. Ниже состояние лаборатории на сейчас. Исходя из него вы решите, во что вложить деньги дальше.'
-                : 'Прошёл первый год работы установки' + (m.launch > 4 ? ' с начала продаж. С начала проекта прошло ' + (m.first + 3) + ' кв.: первые ' + (m.first - 1) + ' кв. ушли на ожидание запуска, продажи начались в квартале ' + m.first : '') + '. Группа ведёт опыты' + (m.orders ? ', заказы идут' : '') + '. Ниже состояние лаборатории на сейчас. Исходя из него вы решите, во что вложить деньги дальше.')
-            : 'Работа продолжается, условия финансирования изменились. Ниже состояние лаборатории на сейчас, по нему команда решит, что делать дальше.',
+            ? m.pure
+              ? 'Группа продолжала опыты на базовом бюджете. Исходя из этого решите, во что вложить деньги дальше.'
+              : (m.launch > 4
+                  ? 'Первые ' + (m.first - 1) + ' кв. ушли на ожидание запуска, продажи начались в квартале ' + m.first + '. '
+                  : 'Установка отработала первый год. ') + 'Исходя из этого решите, во что вложить деньги дальше.'
+            : 'Условия вокруг лаборатории меняются. Вот с чем вы подходите к следующему решению.',
         ) +
-          actStatus(first ? 1 : 2) +
+          actSummary(first ? 1 : 2) +
           btn('page:' + (s.page + 1), 'Дальше', 'primary'),
       )
+      modal.classList.add('wide')
+      return
     }
     if (
       s.page === 3 &&
@@ -1819,7 +1988,11 @@ function click(action) {
         note('Лаборатория встретит кризис с текущими договорами и резервом.') +
           btn('page:8', 'Подтвердить', 'primary'),
       )
-    return go(s.page >= 11 ? 10 : s.page + 1)
+    if (s.page === 11 && (s.hp || 0) < CASE_COUNT) {
+      s.hp = (s.hp || 0) + 1
+      return render(true)
+    }
+    return go(s.page + 1)
   }
   if (op === 'visits') {
     if (
@@ -1832,6 +2005,11 @@ function click(action) {
       worldState().place = null
       worldState().view = { x: 0, y: 0, z: 1 }
     }
+  }
+  if (op === 'obstacle') {
+    s.obstacle = k
+    invalidate()
+    return render()
   }
   if (op === 'fork') {
     s.fork = k
@@ -1884,10 +2062,6 @@ function click(action) {
     s.rush = rushed(s)
   }
   if (op === 'tin') s.tin = true
-  if (op === 'hp') {
-    s.hp = Math.max(0, (s.hp || 0) + +k)
-    return render(true)
-  }
   if (op === 'retalk') {
     invalidate()
     s = initial()
@@ -1915,6 +2089,12 @@ function click(action) {
   if (['visits', 'terms', 'plan', 'crisis'].includes(op)) toggle(op, k)
   if (op === 'plan' && !s.plan.includes('patent'))
     s.plan = s.plan.filter((x) => x !== 'abroad')
+  if (op === 'visits')
+    for (const [id, [need]] of entries(needs))
+      if (!s.visits.includes(need) && s.visits.includes(id) && !s.done.includes(id))
+        s.visits.splice(s.visits.indexOf(id), 1)
+  if (op === 'plan' && !s.plan.includes('talk'))
+    s.plan = s.plan.filter((x) => x !== 'next')
   if (op === 'visits' && !s.visits.includes('expo') && selected('industry'))
     return click('funds:industry')
   if (['hire', 'delay'].includes(op)) s[op] = !s[op]
@@ -1954,6 +2134,7 @@ function click(action) {
 async function reflect(k) {
   if (
     s.page !== 10 &&
+    s.page !== 12 &&
     !Object.values(loadReflection()).some((value) => value.trim())
   ) {
     reflStatus = 'Напишите хотя бы один ответ.'
@@ -1969,7 +2150,7 @@ async function reflect(k) {
   if (k === 'file') {
     download(p)
     reflStatus = 'Файл сохранён. Передайте его ведущему.'
-    if (s.page === 10) resetNotice = reflStatus
+    if (s.page === 10 || s.page === 12) resetNotice = reflStatus
   } else {
     const r = await send(p)
     reflStatus =
