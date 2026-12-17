@@ -29,8 +29,20 @@ function update() {
     : target.getBoundingClientRect()
   // На обложках ставим подсказку под колонкой с текстом, а не посередине картинки.
   const col = target.querySelector('.cover > div')?.getBoundingClientRect() || box
-  tip.style.left = `${col.left + col.width / 2}px`
-  tip.style.top = `${Math.min(box.bottom, innerHeight) - 46}px`
+  const top = Math.min(box.bottom, innerHeight) - 46
+  // Подсказка не должна закрывать кнопки: пробуем центр, затем края колонки, иначе прячем.
+  const busy = (x) =>
+    [-60, 0, 60].some((d) =>
+      [top + 4, top + 20, top + 36].some((y) =>
+        document.elementFromPoint(x + d, y)?.closest('button, a, input, select, textarea, summary, .paging'),
+      ),
+    )
+  tip.style.pointerEvents = 'none'
+  const x = [0.5, 0.15, 0.85].map((k) => col.left + col.width * k).find((v) => !busy(v))
+  tip.style.pointerEvents = ''
+  if (x === undefined) return void (tip.hidden = true)
+  tip.style.left = `${x}px`
+  tip.style.top = `${top}px`
 }
 const later = () => {
   if (!queued) {
