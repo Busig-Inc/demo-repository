@@ -78,6 +78,24 @@ const matrix = [
 function choices(group, keys) {
   return keys ? keys.split(' ').map((k) => group + ':' + k).join(' ') : ''
 }
+async function checkCoverLayout() {
+  const issues = await page.locator('.cover').evaluate(async (cover) => {
+    await document.fonts.ready
+    const text = cover.querySelector('p').getBoundingClientRect()
+    const issues = []
+    for (const button of cover.querySelectorAll('button')) {
+      const box = button.getBoundingClientRect()
+      if (box.left < text.left - 1 || box.right > text.right + 1) issues.push(button.innerText)
+    }
+    const photo = getComputedStyle(cover, '::before')
+    if (photo.position === 'absolute') {
+      const edge = cover.getBoundingClientRect().right - parseFloat(photo.right) - parseFloat(photo.width)
+      if (cover.firstElementChild.getBoundingClientRect().right > edge + 1) issues.push('Фото под текстом')
+    }
+    return issues
+  })
+  assert.deepEqual(issues, [], 'Нарушены границы текстовой колонки')
+}
 async function route(sources, bank, ending, opts = {}) {
   const pure = sources === 'science'
   await play(choices('funds', sources) + ' next')
@@ -106,6 +124,16 @@ async function route(sources, bank, ending, opts = {}) {
   const m = model(s)
   assert.equal(s.page, 8)
   assert.equal(await page.innerText('h1'), ending || verdict(m, s).ending)
+  await checkCoverLayout()
+  if (bank === 9240) {
+    const original = page.viewportSize()
+    for (const [width, height] of [[2560, 1257], [801, 780], [320, 568]]) {
+      await page.setViewportSize({ width, height })
+      await page.reload()
+      await checkCoverLayout()
+    }
+    await page.setViewportSize(original)
+  }
   await play('reports')
   assert.equal(await page.locator('dialog tbody tr').count(), 8)
   await play('close next next')
@@ -136,6 +164,7 @@ async function route(sources, bank, ending, opts = {}) {
   assert.equal((await state()).page, 12)
   await page.reload()
   assert.match(await page.innerText('h1'), /Вы прошли кейс/)
+  await checkCoverLayout()
   await play('restart reset')
   assert.equal((await state()).page, 0)
   assert.deepEqual((await state()).funds, [])
