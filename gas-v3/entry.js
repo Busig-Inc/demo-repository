@@ -142,11 +142,15 @@ ${errors.consent ? `<small class="hint warn cerr" role="alert">${errors.consent}
     }
     if (step === 1 && !atlasDone) {
       root.classList.add('bleed')
-      root.innerHTML =
-        atlasHtml() +
-        (onboarded()
-          ? '<button data-e="skip" class="link skipatlas">Пропустить знакомство</button>'
-          : '')
+      root.innerHTML = atlasHtml()
+      // Кнопка стоит в одном столбике с «Назад» и масштабом, поэтому не наезжает на них.
+      if (onboarded())
+        root
+          .querySelector('.v1tools')
+          ?.insertAdjacentHTML(
+            'beforeend',
+            '<button data-e="skip" class="v1btn">Пропустить знакомство</button>',
+          )
       return
     }
     if (step === total) {

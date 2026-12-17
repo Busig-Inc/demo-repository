@@ -1,4 +1,4 @@
-import { watchScroll } from './scroll.js'
+import { watchScroll } from './scrollhint.js'
 import { parseDollars, contractIndex } from './navigation.js'
 import {
   initial,
@@ -63,13 +63,13 @@ modal.addEventListener('close', () => {
 /** Запись «влетает» в кнопку Книжка. */
 function flyToBook(from, text) {
   const to = root.querySelector('[data-a="book"]')
-  if (!from || !to || !modal.open) return
-  const a = from.getBoundingClientRect(),
+  if (!from?.width || !to || !modal.open) return
+  const a = from,
     b = to.getBoundingClientRect()
   const el = document.createElement('div')
   el.className = 'flyer'
   el.textContent = text
-  el.style.cssText = `left:${a.left}px;top:${a.top}px;width:${a.width}px`
+  el.style.cssText = `left:${a.left}px;top:${a.top}px;width:${Math.max(a.width, 260)}px`
   modal.append(el)
   const dx = b.left + b.width / 2 - (a.left + a.width / 2),
     dy = b.top + b.height / 2 - (a.top + a.height / 2)
@@ -2120,13 +2120,14 @@ function click(action) {
     return meeting(task)
   }
   if (op === 'note') {
-    const from = modal.querySelector('[data-a="note"]')
+    // Место кнопки берём до перерисовки окна: после неё старая кнопка имеет нулевые размеры.
+    const from = modal.querySelector('[data-a="note"]')?.getBoundingClientRect()
     const text = (MEET[task].pick && s.pick?.[task] != null ? MEET[task].pick.opts[s.pick[task]][2] : MEET[task].result).replace(/^Записано:\s*/, '')
     if (!s.done.includes(task)) s.done.push(task)
     render()
     meeting(task)
     justNoted = true
-    flyToBook(from, text.slice(0, 80))
+    flyToBook(from, text.length > 80 ? text.slice(0, text.lastIndexOf(' ', 80)) + '…' : text)
     meetingTimer = setTimeout(() => modal.open && modal.close(), 1000)
     return
   }

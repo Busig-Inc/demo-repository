@@ -1662,7 +1662,6 @@ dialog .agenda .gives {
   color: var(--soft);
 }
 
-.skipatlas{position:fixed;top:14px;right:18px;z-index:5;background:rgba(255,255,255,.92);border:1px solid #cfd8d2;border-radius:8px;padding:8px 14px;cursor:pointer}
 
 /* Шапка не должна наезжать сама на себя на узких окнах */
 header{overflow-x:auto;scrollbar-width:none;min-width:0}

@@ -1,9 +1,10 @@
 // Подсказка появляется только там, где действительно осталось что-то прочитать.
 export function watchScroll(root, dialog) {
   const cue = document.createElement('button')
-  cue.className = 'scroll-cue'
-  cue.textContent = '↓'
-  cue.title = 'Прокрутить ниже'
+  cue.type = 'button'
+  cue.className = 'scroll-cue scrollhint'
+  cue.innerHTML = '<span>Листайте вниз</span>↓'
+  cue.title = 'Листайте вниз'
   cue.setAttribute('aria-label', cue.title)
   cue.hidden = true
   let frame
@@ -22,7 +23,8 @@ export function watchScroll(root, dialog) {
       const rect = pane.getBoundingClientRect()
       const nav = pane.querySelector('article > .paging')
       cue.style.bottom = Math.max(0, innerHeight - rect.bottom) + (nav?.offsetHeight || 0) + 6 + 'px'
-      cue.style.right = innerWidth - rect.right + 5 + 'px'
+      const column = innerWidth > 800 && pane.querySelector('.cover > div')?.getBoundingClientRect()
+      cue.style.right = innerWidth - (column?.right ?? rect.right) + 5 + 'px'
       cue.hidden = false
     } else cue.hidden = true
 

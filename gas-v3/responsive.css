@@ -26,6 +26,11 @@ dialog > .top .link { flex: none; white-space: nowrap; min-height: 40px }
   font-size: 20px;
   box-shadow: 0 2px 6px #0003;
 }
+.scroll-cue span { display: none }
+@media (min-width: 801px) {
+  .scroll-cue { width: auto; height: 38px; gap: 6px; padding-inline: 14px }
+  .scroll-cue span { display: inline; font-size: 13px }
+}
 header.more-right { mask-image: linear-gradient(to left, transparent, black 2rem) }
 header .wtabs { flex-wrap: nowrap }
 .wtabs button, .paging button { min-height: 44px }
@@ -185,7 +190,8 @@ header .wtabs button.on:focus-visible { outline-color: white }
   .v1stage .loc .t small { font-size: 9px }
   .v1stage .loc.sel { background: var(--wash); outline: 2px solid var(--green) }
   .v1drawer { position: static; width: 100%; max-height: none; flex: none; gap: 6px; padding: 16px }
-  #game .skipatlas { position: fixed; top: auto; bottom: 4px; background: var(--card); padding: 8px }
+  .v1tools { min-width: 0 }
+  .v1tools .v1btn { min-height: 40px; height: auto; text-align: center; padding: 6px 10px }
 }
 
 
@@ -203,7 +209,6 @@ article .panel:has(.comparison) { align-self: start }
   main .hero h1 { font-size: clamp(24px, 6vw, 30px) }
   .hero.desk::before, .hero.factory::before, .hero.company::before { background-size: 0 0, cover }
   .cover.evening .talk .stack { gap: 12px }
-  .v1stage:has(.v1drawer) { padding-bottom: 60px }
   .v1stage .loc.locked { background: var(--glass) }
   .v1stage .loc.lft { flex-direction: row }
   .v1stage .loc.lft .t { text-align: left }
