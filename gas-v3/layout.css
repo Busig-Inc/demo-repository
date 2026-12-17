@@ -81,7 +81,8 @@ main {
   min-height: 0;
 }
 article {
-  max-width: 1700px;
+  --article-width: 1700px;
+  max-width: var(--article-width);
   margin: auto;
   padding: 0 var(--pad) 24px;
 }
@@ -154,14 +155,21 @@ p {
   right: 0;
 }
 .cover {
+  --cover-column: min(47%, 760px);
   min-height: calc(100dvh - 134px);
   padding: 32px 0;
 }
 article:has(.cover) {
   padding: 0 var(--pad);
 }
+/* Текст сохраняет поля статьи, иллюстрация доходит до правого края. */
+article:has(.cover:not(.evening)) {
+  max-width: none;
+  padding-left: calc(var(--pad) + max(0px, (100% - var(--article-width)) / 2));
+}
 .cover:before {
-  width: 65%;
+  left: var(--cover-column);
+  width: auto;
   background-image:
     linear-gradient(90deg, var(--paper) 1%, transparent 42%), var(--lab);
   background-size: cover;
@@ -171,8 +179,8 @@ article:has(.cover) {
     linear-gradient(90deg, var(--paper), transparent 42%), var(--team);
 }
 .cover > div {
-  width: 47%;
-  max-width: 760px;
+  width: var(--cover-column);
+  padding-right: 12px;
   display: grid;
   gap: clamp(14px, 2.4vh, 30px);
 }
@@ -184,6 +192,21 @@ article:has(.cover) {
 blockquote {
   font-size: 1.13em;
   max-width: 46ch;
+}
+.cover > div > .quiet {
+  justify-self: start;
+}
+.cover > div > .chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5em), 1fr));
+  max-width: min(46ch, 100% - 24px);
+  align-items: stretch;
+}
+.cover > div > .chips button {
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 0.6em;
+  text-align: center;
 }
 blockquote {
   border-left: 3px solid var(--green);
@@ -526,10 +549,6 @@ summary {
 .plate:before {
   z-index: 0;
   pointer-events: none;
-}
-.cover > div {
-  background: linear-gradient(90deg, var(--paper) 60%, transparent);
-  padding-right: 12px;
 }
 .cover small {
   color: var(--ink);

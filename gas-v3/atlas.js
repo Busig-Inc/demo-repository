@@ -1,4 +1,5 @@
 import { resourceRoot } from './resources.js'
+import { storageKey } from './config.js'
 // Карта мира кейсов из первой версии игры (картинка public/img/maps/world.webp). Показывается после входа, до знакомства с кейсом.
 // Открыт один кейс, «Особо чистый газ». «Инсулин» закрыт для прохождения. Остальные точки: «скоро».
 export const CASES = [
@@ -131,7 +132,7 @@ export const atlasZoom = (id) => {
  *  data-e="back", data-e="zoom" data-id="in|out|reset". */
 function saved() {
   try {
-    return (JSON.parse(localStorage.getItem('afg.gas.v3') || '{}').page || 0) > 0
+    return (JSON.parse(localStorage.getItem(storageKey('gas.v3')) || '{}').page || 0) > 0
   } catch {
     return false
   }
@@ -169,7 +170,7 @@ if (typeof document !== 'undefined') {
     'wheel',
     (e) => {
       const stage = e.target.closest?.('.v1stage')
-      if (!stage || !stage.querySelector('.v1drawer') || onUi(e.target)) return
+      if (!stage || matchMedia('(max-width: 800px)').matches || !stage.querySelector('.v1drawer') || onUi(e.target)) return
       e.preventDefault()
       const r = stage.getBoundingClientRect()
       zoomAt(
@@ -183,7 +184,7 @@ if (typeof document !== 'undefined') {
   )
   document.addEventListener('pointerdown', (e) => {
     const stage = e.target.closest?.('.v1stage')
-    if (!stage || !stage.querySelector('.v1drawer') || onUi(e.target) || e.button !== 0) return
+    if (!stage || matchMedia('(max-width: 800px)').matches || !stage.querySelector('.v1drawer') || onUi(e.target) || e.button !== 0) return
     drag = { stage, x: e.clientX, y: e.clientY, moved: false }
   })
   document.addEventListener('pointermove', (e) => {

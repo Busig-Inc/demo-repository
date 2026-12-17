@@ -1,0 +1,236 @@
+/* Нижняя навигация и указатели прокрутки */
+#game { grid-template-columns: minmax(0, 1fr) }
+main, article, .panel, .grid > *, .split > *, .cash > *, footer > * { min-width: 0 }
+main, dialog, footer { overflow-wrap: anywhere }
+main { scroll-padding-bottom: 5rem }
+dialog { scroll-padding: 5rem 0 3rem }
+dialog > .top {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--card);
+  padding-block: 8px;
+  box-shadow: 0 -24px var(--card);
+}
+dialog > .top .link { flex: none; white-space: nowrap; min-height: 40px }
+.scroll-cue {
+  position: fixed;
+  z-index: 10;
+  border: 1px solid var(--card);
+  border-radius: 2rem;
+  width: 32px;
+  height: 32px;
+  background: var(--green);
+  color: white;
+  font-weight: 600;
+  font-size: 20px;
+  box-shadow: 0 2px 6px #0003;
+}
+.scroll-cue span { display: none }
+footer .scroll-cue { position: static; flex: none; margin-inline: auto }
+dialog .top .scroll-cue { position: static; flex: none; margin-left: auto }
+dialog .top .scroll-cue span { display: none }
+footer:has(.scroll-cue) > :is(span, small):empty { display: none }
+footer:has(.scroll-cue[hidden]) .primary { margin-left: auto }
+@media (min-width: 801px) {
+  footer .scroll-cue { width: auto; height: 38px; gap: 6px; padding-inline: 14px }
+  footer .scroll-cue span { display: inline; font-size: 13px }
+}
+header.more-right { mask-image: linear-gradient(to left, transparent, black 2rem) }
+header .wtabs { flex-wrap: nowrap }
+.wtabs button, .paging button { min-height: 44px }
+header button:focus-visible { outline-offset: -3px }
+header .wtabs button.on:focus-visible { outline-color: white }
+:where(summary, [tabindex="0"]):focus-visible { outline: 3px solid var(--green) }
+.paging { z-index: 2 }
+.paging span { text-align: center }
+.cash { display: grid; grid-template-columns: minmax(0, 1fr) min(48%, 10rem); gap: .4rem }
+.cash small { grid-column: 1 / -1 }
+.cash input { font-size: 16px }
+.cash input[aria-invalid=true] { border-color: var(--warn) }
+.cash small.warn { opacity: 1 }
+.estimate .row strong { white-space: nowrap }
+.estimate .row span { max-width: none; flex: 1 }
+.table-scroll { overflow-x: auto; overscroll-behavior-x: contain }
+.table-hint { margin-bottom: 6px; color: var(--green) }
+.comparison { min-width: 50rem; table-layout: fixed; font-size: .94em }
+.comparison th:first-child {
+  position: sticky;
+  left: 0;
+  width: 7.8rem;
+  background: var(--wash);
+  box-shadow: 1px 0 var(--line);
+}
+@media (min-width: 801px) {
+  .planning:has(.wmap) { overflow: auto }
+  .planning:has(.wmap) > article {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 256px;
+  }
+}
+.mapinfo, .mapinfo > *, .doc-content { min-width: 0 }
+.doc-icon { flex: none }
+.meeting .doc:focus { outline-offset: -3px }
+.pin.planned { outline: 3px solid var(--green) }
+.pin.planned i::after { content: '✓'; position: absolute; right: -2px; top: -6px; background: white; border-radius: 50%; color: var(--green) }
+.pin.planned i { position: relative }
+.mapimg { container-type: inline-size }
+@container (max-width: 660px) {
+  .mapimg .pin span { display: none }
+  .mapimg .pin { padding: 2px; transform: translate(-50%, -50%) }
+  .pin i { width: 26px; height: 26px }
+}
+@media (max-width: 1100px) {
+  .estimate { grid-template-columns: minmax(0, 1fr); gap: 8px }
+  .estimate img { max-height: 10rem }
+  .split { grid-template-columns: minmax(0, 1fr) }
+  .v1stage .loc .t { display: none }
+}
+@media (max-width: 800px) {
+  body { --pad: 14px; font-size: 14px }
+  #game:not(.bleed) { grid-template-rows: auto minmax(0, 1fr) auto }
+  header { gap: 8px; padding-block: 4px; min-height: 40px }
+  header .player, header:not(:has(button)) .progress { display: flex }
+  header .progress { margin: auto }
+  header .book, header button, footer button { min-height: 44px }
+  footer { padding: 7px 10px max(7px, env(safe-area-inset-bottom)); gap: 6px; font-size: .92em }
+  footer button { gap: 4px; text-align: center; padding: 7px; line-height: 1.2 }
+  footer .quiet { padding: 7px }
+  footer:has([data-e=skip]) { flex-wrap: wrap }
+  footer [data-e=skip] { order: 1; flex-basis: 100% }
+  footer .scroll-cue { width: 40px; padding: 0 }
+  footer:has([data-a=agenda]) { display: grid; grid-template-columns: auto minmax(0, 1fr) }
+  footer [data-a=agenda] { grid-column: 2; grid-row: 1 }
+  footer:has([data-a=agenda]) .primary { grid-column: 1/-1; margin: 0 }
+  footer:has([data-a=agenda]) .scroll-cue:not([hidden]) + .primary { grid-column: 2 }
+  footer:empty, footer:not(:has(button:not([hidden]))), footer .wcount { display: none }
+  main { scrollbar-gutter: auto }
+  .grid, .reflblocks, .people, .sources, .wgrid, .world .words,
+  .caseflow .real, .planning .people, dialog .agenda { grid-template-columns: minmax(0, 1fr) }
+  .planning .preparation { display: flex; flex-direction: column; align-items: start; gap: 8px }
+  .preparation h1 { font-size: 1.4em }
+  .preparation .foldbtn { min-height: 38px }
+  .preparation .gains { padding-left: 1.2em }
+  .wmain, .wmain .world { display: block; height: auto; overflow: auto }
+  main.wmain:has(.people, .wgrid, .words, .role) { padding: var(--pad) }
+  main:has(.wmap) { overflow: auto }
+  main:has(.wmap) > article, main:has(.wmap) .world { height: auto }
+  .wmap, dialog .wmap {
+    display: flex;
+    flex-direction: column;
+    container-type: normal;
+    height: auto;
+    max-width: none;
+  }
+  .mapimg { order: -1; width: 100% }
+  .mapinfo { width: 100%; max-height: none; overflow: visible }
+  .doc { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; padding: 10px }
+  .doc .prompt { grid-column: 2; margin-left: 0 }
+  .wclose { width: 38px; height: 38px }
+  .cover .talk, .cover > div, .hero.plain > div { width: 100%; max-width: none; padding-right: 0 }
+  main article:has(.cover) .cover, main .hero {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 0;
+    gap: 12px;
+    padding-block: 16px;
+  }
+  .cover:not(.evening)::before, .hero::before {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: clamp(100px, 23dvh, 190px);
+    opacity: 1;
+    border-radius: 12px;
+    background-size: 0 0, 0 0, cover;
+  }
+  .cover:not(.evening)::before { background-size: 0 0, cover }
+  .hero.plate::before { background-size: contain }
+  .cover h1 { font-size: clamp(29px, 7vw, 42px) }
+  .caseflow .rtext { padding: 16px }
+  .caseflow .rimg { min-height: 150px }
+  article:has(> .paging) .panel, dialog { padding: 12px }
+  article:has(> .paging) > .split { grid-auto-rows: auto }
+  .paging { gap: 5px }
+  .paging button { font-size: .9em; padding: 5px 8px; flex: 1 }
+  .paging span { max-width: 5em; font-size: .9em }
+  dialog { max-width: 96vw }
+  dialog > .top { gap: 8px }
+  dialog > .top h2 { font-size: 1.2em }
+  .actsum .tile { padding: 8px }
+  .actsum details { padding: 8px }
+  .news { grid-template-columns: minmax(0,1fr) }
+  .eventtop { flex-wrap: wrap }
+  .row, .top { gap: 8px }
+  .v1stage { width: 100%; height: 100dvh; aspect-ratio: auto; touch-action: pan-y; overflow-y: auto }
+  .v1start input:not([type='checkbox']) { font-size: 16px }
+  .v1stage .v1start { width: min(94%, 460px); padding: 16px; max-height: 96dvh }
+  .v1stage:has(.v1drawer) {
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+    gap: 12px;
+    background: linear-gradient(#ffffffab,#f1f2ec), url(/resources/illustrations/world.webp) center / cover;
+  }
+  .v1stage .v1pan:has(.loc) {
+    position: static;
+    transform: none !important;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 6px;
+    background: transparent;
+  }
+  .v1stage .v1bar { order: -1; position: static; padding: 0; align-items: center; gap: 8px }
+  .v1case { padding: 8px; max-width: 66% }
+  .v1case img { width: 100% }
+  .v1legend, .v1zoom { display: none }
+  .v1stage .loc, .v1stage .loc.lft {
+    position: static;
+    transform: none;
+    background: var(--glass);
+    border-radius: 12px;
+    padding: 8px 6px;
+    gap: 5px;
+  }
+  .v1stage .loc .t { display: grid; background: none; padding: 0; border: 0; white-space: normal }
+  .v1stage .loc .t b { font-size: 12px }
+  .v1stage .loc .t small { font-size: 9px }
+  .v1stage .loc.sel { background: var(--wash); outline: 2px solid var(--green) }
+  .v1drawer { position: static; width: 100%; max-height: none; flex: none; gap: 6px; padding: 16px }
+  .v1tools { min-width: 0 }
+  .v1tools .v1btn { min-height: 40px; height: auto; text-align: center; padding: 6px 10px }
+}
+
+
+.milestones { display: flex; flex-wrap: wrap; gap: .75rem; color: var(--green) }
+.milestones b { border-left: 3px solid currentColor; padding-left: .5rem }
+
+.cover.evening .talk .me { color: #fff }
+article.continued > .hero { display: none }
+article.continued { padding-top: 16px }
+article.continued > .factline { margin-block: 0 8px }
+article.continued > .factline .link { margin: 0 }
+article .panel:has(.comparison) { align-self: start }
+@media (max-width: 800px) {
+  main .hero.plate > div, main .hero:not(.plate) > div { max-width: 100%; width: 100% }
+  main .hero h1 { font-size: clamp(24px, 6vw, 30px) }
+  .hero.desk::before, .hero.factory::before, .hero.company::before { background-size: 0 0, cover }
+  .cover.evening .talk .stack { gap: 12px }
+  .v1stage .loc.locked { background: var(--glass) }
+  .v1stage .loc.lft { flex-direction: row }
+  .v1stage .loc.lft .t { text-align: left }
+  .v1stage .loc .m { flex-shrink: 0 }
+  .actsum details table { font-size: .86em }
+  .actsum details tr { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 3px }
+  .actsum details tr th:first-child { grid-column: 1/-1; text-align: left }
+  .actsum details thead th:first-child { display: none }
+  .actsum details td, .actsum details th { padding: 6px 0 }
+  .scroll-cue { width: 28px; height: 28px }
+}
+
+.path-title { grid-column: 1 / -1; margin-bottom: 6px }
+main [tabindex="-1"]:focus { outline: none }
+.person[data-profile]:focus { box-shadow: inset 0 0 0 2px var(--green) }
+article:has(> .paging) > .note.warn { flex: none }

@@ -1,6 +1,7 @@
 // Вход и знакомство. Подключается одной строкой в game.js (см. ИНСТРУКЦИЯ_РАЗРАБОТЧИКУ.md).
 // Кнопки здесь используют data-e, поэтому обработчик игры (button[data-a]) их не видит.
 import { E } from './entry.texts.js'
+import { storageKey } from './config.js'
 import { atlasHtml, atlasSelect, atlasZoom } from './atlas.js'
 import { resourceRoot } from './resources.js'
 import {
@@ -10,10 +11,11 @@ import {
   worldSeen,
   worldTotal,
   worldClick,
+  focusPerson,
 } from './world.js'
 
-const PLAYER = 'afg.player'
-const DONE = 'afg.onboarded'
+const PLAYER = storageKey('player')
+const DONE = storageKey('onboarded')
 
 export const getPlayer = () => {
   try {
@@ -196,7 +198,11 @@ ${errors.consent ? `<small class="hint warn cerr" role="alert">${errors.consent}
     readForm()
     const v = validate(form)
     errors = v.err
-    if (Object.keys(errors).length) return draw()
+    if (Object.keys(errors).length) {
+      draw()
+      root.querySelector('input[aria-invalid="true"], input[name=consent]')?.focus()
+      return
+    }
     try {
       const old = getPlayer()
       localStorage.setItem(
@@ -221,7 +227,17 @@ ${errors.consent ? `<small class="hint warn cerr" role="alert">${errors.consent}
     draw()
   }
   function onClick(e) {
-    if (worldClick(e)) return draw()
+    if (worldClick(e)) {
+      const key = e.target.closest('[data-w]').dataset.w
+      const offset = root.querySelector('header')?.scrollLeft || 0
+      draw()
+      root.querySelector('header').scrollLeft = offset
+      const target = key.startsWith('place:') ? root.querySelector('.wclose')
+        : [...root.querySelectorAll('[data-w]')].find((b) => b.dataset.w === key)
+      target?.focus({ preventScroll: false })
+      focusPerson(e, root)
+      return
+    }
     const b = e.target.closest('button[data-e]')
     if (!b) return
     const act = b.dataset.e
