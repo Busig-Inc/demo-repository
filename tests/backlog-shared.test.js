@@ -15,12 +15,45 @@ function client(store) {
   resources.push(w); return { w, db };
 }
 afterEach(async () => { for (const w of resources.splice(0)) { await w.happyDOM.abort(); w.close(); } });
+it('показывает журнал только после входа и убирает его при выходе и истечении сессии', async () => {
+  let now = Date.now();
+  const data = { ...seed, log: { event: { task: 't1', ts: now, who: 'Даниил Щедрин', text: 'Закрытая правка' } } };
+  const store = new BacklogStore({ filename: ':memory:', pin: 'test-editor', seed: data, now: () => now });
+  const w = new Window({ url: 'https://busig-inc.github.io/demo-repository/backlog/', settings: { enableJavaScriptEvaluation: true, suppressInsecureJavaScriptEnvironmentWarning: true, disableJavaScriptFileLoading: true, disableCSSFileLoading: true } });
+  resources.push(w);
+  const doc = w.document, click = selector => doc.querySelector(selector).click();
+  w.localStorage.setItem('baf-me', 'Даниил Щедрин');
+  w.localStorage.setItem('baf-shared-cache-v1', JSON.stringify({ revision: 0, state: data }));
+  w.fetch = async (url, init) => String(url).includes('shared-config.json') ? Response.json({ enabled: true, endpoint: 'https://example.test/webhook/backlog-sync', pollMs: 50 }) : Response.json(store.handle(JSON.parse(init.body)));
+  const login = async () => {
+    click('#loginEditor'); doc.querySelector('#adminPassword').value = 'test-editor'; doc.querySelector('#adminLogin').requestSubmit();
+    await vi.waitFor(() => expect(doc.querySelector('.log')?.textContent).toContain('Закрытая правка'));
+  };
+  try {
+    doc.write(html.replace(/<script>[\s\S]*?<\/script>/g, '')); w.eval(source); w.eval(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
+    await vi.waitFor(() => expect(doc.querySelector('#loginEditor')).not.toBeNull());
+    expect(doc.querySelector('.log')).toBeNull();
+    expect(w.localStorage.getItem('baf-shared-cache-v1')).not.toContain('Закрытая правка');
+    await login();
+    expect(w.localStorage.getItem('baf-shared-cache-v1')).not.toContain('Закрытая правка');
+    click('#meBtn'); click('[data-me="Ксения Попова"]');
+    expect(doc.querySelector('.log')).toBeNull();
+    click('[data-tab="backlog"]'); click('[data-open="t1"]');
+    expect(doc.querySelector('#modalRoot').textContent).not.toContain('Закрытая правка');
+    click('#mCancel'); click('[data-tab="home"]'); await login();
+    click('[data-tab="backlog"]'); click('[data-open="t1"]');
+    expect(doc.querySelector('#modalRoot').textContent).toContain('Закрытая правка');
+    now += 9 * 3600000;
+    await vi.waitFor(() => expect(doc.body.textContent).not.toContain('Закрытая правка'));
+    expect(doc.querySelector('#loginEditor')).not.toBeNull();
+  } finally { store.close(); }
+});
 it('два независимых браузера видят один статус и одни связи с историями', async () => {
-  const store = new BacklogStore({ filename: ':memory:', pin: '4321', seed });
+  const store = new BacklogStore({ filename: ':memory:', pin: 'test-editor', seed });
   try {
     const admin = client(store), guest = client(store); let state;
     guest.db.collection('tasks').onSnapshot(snapshot => { state = snapshot.docs[0]?.data(); });
-    await guest.db.refresh(); await admin.db.login('4321');
+    await guest.db.refresh(); await admin.db.login('test-editor');
     await admin.db.doc('tasks/t1').update({ status: 'done' });
     await guest.db.refresh(); expect(state.status).toBe('done');
     await admin.db.batch([{ type: 'update', collection: 'stories', id: 'a', value: { tasks: [] } }, { type: 'update', collection: 'stories', id: 'b', value: { tasks: ['t1'] } }]);
@@ -30,9 +63,9 @@ it('два независимых браузера видят один стат�
   } finally { store.close(); }
 });
 it('при обрыве связи сохраняет копию для просмотра и не пишет в локальную доску', async () => {
-  const store = new BacklogStore({ filename: ':memory:', pin: '4321', seed });
+  const store = new BacklogStore({ filename: ':memory:', pin: 'test-editor', seed });
   try {
-    const { w, db } = client(store); await db.login('4321');
+    const { w, db } = client(store); await db.login('test-editor');
     w.fetch = async () => { throw new Error('offline'); };
     await expect(db.refresh()).rejects.toThrow(); expect(db.online).toBe(false);
     await expect(db.doc('tasks/t1').update({ status: 'done' })).rejects.toThrow();
@@ -42,17 +75,17 @@ it('при обрыве связи сохраняет копию для прос
   } finally { store.close(); }
 });
 it('сериализует быстрые правки без потери статуса и исполнителя', async () => {
-  const store = new BacklogStore({ filename: ':memory:', pin: '4321', seed });
+  const store = new BacklogStore({ filename: ':memory:', pin: 'test-editor', seed });
   try {
-    const { db } = client(store); await db.login('4321');
+    const { db } = client(store); await db.login('test-editor');
     await Promise.all([db.doc('tasks/t1').update({ status: 'done' }), db.doc('tasks/t1').update({ owner: 'Мария Андриевская' })]);
     expect(store.handle({ action: 'read' }).state.tasks.t1).toMatchObject({ status: 'done', owner: 'Мария Андриевская' });
   } finally { store.close(); }
 });
 it('после отказа сохранения повторно отдаёт подтверждённое состояние подписчикам', async () => {
-  const store = new BacklogStore({ filename: ':memory:', pin: '4321', seed });
+  const store = new BacklogStore({ filename: ':memory:', pin: 'test-editor', seed });
   try {
-    const { w, db } = client(store); await db.login('4321'); let received = 0;
+    const { w, db } = client(store); await db.login('test-editor'); let received = 0;
     db.collection('tasks').onSnapshot(() => { received++; }); await new Promise(resolve => setTimeout(resolve, 0));
     const before = received; w.fetch = async () => { throw new Error('offline'); };
     await expect(db.doc('tasks/t1').update({ status: 'done' })).rejects.toThrow();
@@ -60,7 +93,7 @@ it('после отказа сохранения повторно отдаёт �
   } finally { store.close(); }
 });
 it('страница сама подключается к общей базе и показывает правку гостю', async () => {
-  const store = new BacklogStore({ filename: ':memory:', pin: '4321', seed });
+  const store = new BacklogStore({ filename: ':memory:', pin: 'test-editor', seed });
   const page = async () => {
     const w = new Window({ url: 'https://busig-inc.github.io/demo-repository/backlog/', settings: { enableJavaScriptEvaluation: true, suppressInsecureJavaScriptEnvironmentWarning: true, disableJavaScriptFileLoading: true, disableCSSFileLoading: true } }); resources.push(w);
     w.localStorage.setItem('baf-me', '');
@@ -71,7 +104,7 @@ it('страница сама подключается к общей базе и
   };
   try {
     const admin = await page(), guest = await page();
-    admin.document.querySelector('#loginEditor').click(); admin.document.querySelector('#adminPassword').value = '4321'; admin.document.querySelector('#adminLogin').requestSubmit();
+    admin.document.querySelector('#loginEditor').click(); admin.document.querySelector('#adminPassword').value = 'test-editor'; admin.document.querySelector('#adminLogin').requestSubmit();
     await vi.waitFor(() => expect(admin.document.querySelector('[data-f2="status"]').disabled).toBe(false));
     const field = admin.document.querySelector('[data-f2="status"]'); field.value = 'done'; field.dispatchEvent(new admin.Event('change', { bubbles: true })); field.blur();
     await vi.waitFor(() => expect(guest.document.querySelector('[data-f2="status"] option[selected]').getAttribute('value')).toBe('done'));

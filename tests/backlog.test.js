@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
@@ -24,7 +25,7 @@ async function openPage(me = null, data = initial()) {
   windows.push(w);
   w.localStorage.setItem('baf-local-v1', JSON.stringify(data));
   if (me !== null) w.localStorage.setItem('baf-me', me);
-  w.fetch = async () => Response.json({ enabled: false });
+  w.fetch = async () => Response.json({ enabled: false, localPinHash: createHash('sha256').update('test-editor').digest('hex') });
   w.eval(shared);
   w.document.write(html.replace(/<script>[\s\S]*?<\/script>/g, ''));
   w.eval(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
@@ -33,7 +34,7 @@ async function openPage(me = null, data = initial()) {
 }
 const saved = w => JSON.parse(w.localStorage.getItem('baf-local-v1'));
 const click = (w, selector) => { const el = w.document.querySelector(selector); expect(el, selector).not.toBeNull(); el.click(); };
-async function login(w, pin = '4321') {
+async function login(w, pin = 'test-editor') {
   if (!w.document.querySelector('[data-me]')) click(w, '#meBtn');
   click(w, `[data-me="${daniil}"]`);
   expect(w.document.querySelector('#adminPassword'), 'Даниил должен вводить пароль').not.toBeNull();
@@ -98,7 +99,7 @@ describe('редактор бэклога', () => {
     expect(w.localStorage.getItem('baf-me')).toBe('');
     expect(w.document.querySelector('#adminPassword').type).toBe('password');
   });
-  it('открывает редактор по 4321 и сохраняет статус и исполнителя', async () => {
+  it('открывает редактор по паролю и сохраняет статус и исполнителя', async () => {
     const w = await openPage(''); await login(w); click(w, '[data-tab="backlog"]');
     expect(w.document.querySelector('[data-f2="status"]').disabled).toBe(false);
     change(w, '[data-f2="status"]', 'done');

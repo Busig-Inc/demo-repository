@@ -3,18 +3,35 @@ import { BacklogStore } from '../backlog/store.mjs';
 
 const stores = [];
 const seed = () => ({ tasks: { t1: { id: 't1', name: 'Проверить миссию', status: 'plan', owner: 'Команда' } }, stories: { s1: { id: 's1', tasks: ['t1'] }, s2: { id: 's2', tasks: [] } }, time: {}, log: {}, config: {} });
-function create() { const store = new BacklogStore({ filename: ':memory:', pin: '4321', seed: seed() }); stores.push(store); return store; }
-const login = store => store.handle({ action: 'login', pin: '4321' }, 'test').token;
+function create() { const store = new BacklogStore({ filename: ':memory:', pin: 'test-editor', seed: seed() }); stores.push(store); return store; }
+const login = store => store.handle({ action: 'login', pin: 'test-editor' }, 'test').token;
 const write = (store, token, ops, extra = {}) => store.handle({ action: 'write', token, requestId: crypto.randomUUID(), revision: store.handle({ action: 'read' }).revision, ops, ...extra });
 afterEach(() => { for (const store of stores.splice(0)) store.close(); });
 
 describe('общая база бэклога', () => {
+  it('отдаёт журнал только в действующей сессии, в том числе при неизменной версии', () => {
+    let now = Date.now();
+    const data = seed(); data.log.entry = { text: 'Закрытая правка' };
+    const store = new BacklogStore({ filename: ':memory:', pin: 'test-editor', seed: data, now: () => now });
+    stores.push(store);
+    const viewer = store.handle({ action: 'read', me: 'Даниил Щедрин', editor: true });
+    expect(viewer.state.log).toEqual({});
+    expect(JSON.stringify(viewer)).not.toContain('Закрытая правка');
+    const session = store.handle({ action: 'login', pin: 'test-editor' });
+    expect(session.history).toEqual(data.log);
+    expect(store.handle({ action: 'read', token: session.token }).history).toEqual(data.log);
+    store.handle({ action: 'logout', token: session.token });
+    expect(store.handle({ action: 'read', token: session.token }).code).toBe('AUTH');
+    const token = login(store);
+    now += 9 * 3600000;
+    expect(store.handle({ action: 'read', token, revision: viewer.revision }).code).toBe('AUTH');
+  });
   it('показывает правку Даниила всем читателям, не отдавая сессию и пароль', () => {
     const store = create(), token = login(store);
     expect(write(store, token, [{ type: 'update', collection: 'tasks', id: 't1', value: { status: 'done', owner: 'Мария Андриевская' } }]).ok).toBe(true);
     const viewer = store.handle({ action: 'read' });
     expect(viewer.state.tasks.t1.status).toBe('done'); expect(viewer.state.tasks.t1.owner).toBe('Мария Андриевская');
-    expect(JSON.stringify(viewer)).not.toContain(token); expect(JSON.stringify(viewer)).not.toContain('4321');
+    expect(JSON.stringify(viewer)).not.toContain(token); expect(JSON.stringify(viewer)).not.toContain('test-editor');
     expect(store.handle({ action: 'read', revision: viewer.revision }).unchanged).toBe(true);
   });
   it('отказывает гостю, неверному паролю и завершённой сессии', () => {
@@ -28,8 +45,8 @@ describe('общая база бэклога', () => {
   it('ограничивает подбор пароля', () => {
     const store = create();
     for (let i = 0; i < 5; i++) expect(store.handle({ action: 'login', pin: 'bad' }, 'attacker').code).toBe('AUTH');
-    expect(store.handle({ action: 'login', pin: '4321' }, 'attacker').code).toBe('RATE_LIMIT');
-    expect(store.handle({ action: 'login', pin: '4321' }, 'daniil').ok).toBe(true);
+    expect(store.handle({ action: 'login', pin: 'test-editor' }, 'attacker').code).toBe('RATE_LIMIT');
+    expect(store.handle({ action: 'login', pin: 'test-editor' }, 'daniil').ok).toBe(true);
   });
   it('сохраняет перенос между историями одной транзакцией и не повторяет запрос', () => {
     const store = create(), token = login(store), revision = store.handle({ action: 'read' }).revision;
@@ -50,7 +67,7 @@ describe('общая база бэклога', () => {
   });
   it('не позволяет подделать автора и очищает связи при удалении задачи', () => {
     const store = create(), token = login(store);
-    expect(write(store, token, [{ type: 'set', collection: 'log', id: 'log1', value: { who: 'Кто-то', text: 'правка' } }]).state.log.log1.who).toBe('Даниил Щедрин');
+    expect(write(store, token, [{ type: 'set', collection: 'log', id: 'log1', value: { who: 'Кто-то', text: 'правка' } }]).history.log1.who).toBe('Даниил Щедрин');
     const result = write(store, token, [{ type: 'delete', collection: 'tasks', id: 't1' }]);
     expect(result.state.tasks.t1).toBeUndefined(); expect(result.state.stories.s1.tasks).toEqual([]);
   });

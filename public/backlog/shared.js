@@ -5,7 +5,7 @@
     hooks = hooks || {};
     var state = { tasks: {}, stories: {}, time: {}, log: {}, config: {} }, revision = -1, canImport = false;
     var token = '', online = false, ready = false, queue = Promise.resolve(), polling = null, stopped = false, lastConfigCheck = 0;
-    var listeners = {}, previous = {};
+    var listeners = {}, previous = {}, expiryTimer;
     KEYS.forEach(function (key) { listeners[key] = []; });
     function status(value) {
       var changed = value !== online; online = value;
@@ -26,13 +26,29 @@
         if (key !== 'config') previous[key] = Object.fromEntries(Object.keys(state[key]).map(function (id) { return [id, JSON.stringify(state[key][id])]; }));
       });
     }
-    function apply(result) {
+    function clearSession() {
+      clearTimeout(expiryTimer);
+      token = '';
+      state.log = {};
+      previous.log = {};
+      listeners.log.forEach(function (entry) { entry.cb(snapshot('log')); });
+    }
+    function expire() {
+      clearSession();
+      if (hooks.expired) hooks.expired();
+    }
+    function cachePublicState() {
+      try { localStorage.setItem('baf-shared-cache-v1', JSON.stringify({ revision: revision, state: Object.assign({}, state, { log: {} }) })); }
+      catch (_) { try { localStorage.removeItem('baf-shared-cache-v1'); } catch (_) {} }
+    }
+    function apply(result, session) {
+      if (session !== token) return;
       if (typeof result.canImport === 'boolean') canImport = result.canImport;
       if (result.state && result.revision >= revision) {
-        var changed = result.revision !== revision || !ready;
-        state = result.state; revision = result.revision; ready = true;
-        try { localStorage.setItem('baf-shared-cache-v1', JSON.stringify({ revision: revision, state: state })); } catch (_) {}
-        if (changed) emit();
+        state = result.state; state.log = token ? result.history || {} : {};
+        revision = result.revision; ready = true;
+        cachePublicState();
+        emit();
       }
       return result;
     }
@@ -52,7 +68,7 @@
         var result = await response.json();
         if (!result.ok) {
           var error = new Error(result.error || 'Не удалось сохранить правку.'); error.code = result.code;
-          if (result.code === 'AUTH' && body.action !== 'login') { token = ''; if (hooks.expired) hooks.expired(); }
+          if (result.code === 'AUTH' && body.token && body.token === token) expire();
           if (result.code === 'UNAVAILABLE') status(false);
           throw error;
         }
@@ -64,15 +80,16 @@
     }
     async function refresh() {
       if (polling) return polling;
-      polling = request({ action: 'read', revision: revision }).then(apply);
+      var session = token;
+      polling = request({ action: 'read', revision: revision, token: session }).then(function (result) { return apply(result, session); });
       try { return await polling; } finally { polling = null; }
     }
     function batch(ops, action) {
-      var requestId = crypto.randomUUID();
+      var requestId = crypto.randomUUID(), session = token;
       var next = queue.then(async function () {
-        if (!token) { var err = new Error('Войдите как Даниил по паролю.'); err.code = 'AUTH'; throw err; }
+        if (!token || token !== session) { var err = new Error('Войдите как Даниил по паролю.'); err.code = 'AUTH'; throw err; }
         if (!online) throw new Error('Нет связи с общей базой. Правка не сохранена.');
-        try { return apply(await request({ action: action || 'write', token: token, revision: revision, requestId: requestId, ops: ops })); }
+        try { return apply(await request({ action: action || 'write', token: token, revision: revision, requestId: requestId, ops: ops }), session); }
         catch (error) { if (error.code === 'CONFLICT') await refresh(); emit(); throw error; }
       });
       queue = next.catch(function () {}); return next;
@@ -98,7 +115,13 @@
         add: function (value) { return batch([{ type: 'set', collection: key, id: 'n' + crypto.randomUUID().replace(/-/g, ''), value: value }]); },
       }; return q;
     }
-    try { var cached = JSON.parse(localStorage.getItem('baf-shared-cache-v1')); if (cached && cached.state) { state = cached.state; revision = cached.revision; ready = true; } } catch (_) {}
+    try {
+      var cached = JSON.parse(localStorage.getItem('baf-shared-cache-v1'));
+      if (cached && cached.state) {
+        state = cached.state; state.log = {}; revision = cached.revision; ready = true;
+        cachePublicState();
+      }
+    } catch (_) {}
     async function poll() {
       if (stopped) return;
       try { await refresh(); } catch (_) {}
@@ -111,10 +134,17 @@
       __shared: true, collection: collection, doc: ref, batch: batch, refresh: refresh,
       get online() { return online; }, get hasSession() { return !!token; }, get revision() { return revision; },
       get canImport() { return canImport; },
-      login: async function (pin) { var result = await request({ action: 'login', pin: pin }); token = result.token; apply(result); return true; },
-      logout: function () { var old = token; token = ''; if (old) request({ action: 'logout', token: old }).catch(function () {}); },
+      login: async function (pin) {
+        var result = await request({ action: 'login', pin: pin });
+        clearTimeout(expiryTimer);
+        token = result.token;
+        expiryTimer = setTimeout(expire, Math.max(0, result.expires - Date.now()));
+        apply(result, token);
+        return true;
+      },
+      logout: function () { var old = token; clearSession(); if (old) request({ action: 'logout', token: old }).catch(function () {}); },
       importLocal: function (ops) { return batch(ops, 'import'); },
-      close: function () { stopped = true; },
+      close: function () { stopped = true; clearSession(); },
     };
   }
   window.BacklogShared = { connect: connect };

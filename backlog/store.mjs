@@ -42,10 +42,19 @@ export class BacklogStore {
     return revision === row.revision ? { ok: true, revision: row.revision, canImport, unchanged: true }
       : { ok: true, revision: row.revision, canImport, state };
   }
+  snapshot(revision, editor = false) {
+    const result = this.read(revision);
+    if (result.state) {
+      // Older clients persist the entire state. Keep private history separate.
+      if (editor) result.history = result.state.log;
+      result.state.log = {};
+    }
+    return result;
+  }
   handle(request, ip = 'unknown') {
     if (!object(request)) return fail('INVALID', 'Некорректный запрос.');
     const now = this.now();
-    if (request.action === 'read') return this.read(request.revision);
+    if (request.action === 'read' && !request.token) return this.snapshot(request.revision);
     if (request.action === 'login') {
       const previous = this.db.prepare('SELECT * FROM attempts WHERE ip=?').get(ip);
       const active = previous && now - previous.started < 15 * 60_000;
@@ -61,11 +70,12 @@ export class BacklogStore {
       this.db.prepare('DELETE FROM requests WHERE created<?').run(now - 24 * 60 * 60_000);
       const token = randomBytes(32).toString('hex'), expires = now + 8 * 60 * 60_000;
       this.db.prepare('INSERT INTO sessions VALUES(?,?)').run(digest(token), expires);
-      return { ok: true, token, expires, ...this.read() };
+      return { ok: true, token, expires, ...this.snapshot(undefined, true) };
     }
     const token = typeof request.token === 'string' ? request.token : '';
     const sessionHash = digest(token), session = this.db.prepare('SELECT expires FROM sessions WHERE hash=?').get(sessionHash);
     if (!session || session.expires <= now) return fail('AUTH', 'Войдите как Даниил по паролю.');
+    if (request.action === 'read') return this.snapshot(request.revision, true);
     if (request.action === 'logout') {
       this.db.prepare('DELETE FROM sessions WHERE hash=?').run(sessionHash);
       return { ok: true };
@@ -73,7 +83,7 @@ export class BacklogStore {
     if (!['write', 'import'].includes(request.action)) return fail('INVALID', 'Неизвестное действие.');
     if (!validId(request.requestId) || !Array.isArray(request.ops) || request.ops.length > 500) return fail('INVALID', 'Некорректный пакет правок.');
     const duplicate = this.db.prepare('SELECT session_hash FROM requests WHERE id=?').get(request.requestId);
-    if (duplicate) return duplicate.session_hash === sessionHash ? this.read() : fail('INVALID', 'Идентификатор запроса уже занят.');
+    if (duplicate) return duplicate.session_hash === sessionHash ? this.snapshot(undefined, true) : fail('INVALID', 'Идентификатор запроса уже занят.');
     this.db.exec('BEGIN IMMEDIATE');
     try {
       const current = this.read();
@@ -109,7 +119,7 @@ export class BacklogStore {
       this.db.prepare('UPDATE board SET revision=?,state=? WHERE id=1').run(current.revision + 1, JSON.stringify(state));
       this.db.prepare('INSERT INTO requests VALUES(?,?,?)').run(request.requestId, sessionHash, now);
       this.db.exec('COMMIT');
-      return this.read();
+      return this.snapshot(undefined, true);
     } catch (error) {
       this.db.exec('ROLLBACK');
       return fail('INVALID', error.message);
