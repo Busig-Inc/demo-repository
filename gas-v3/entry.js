@@ -107,7 +107,6 @@ export function gate(root, start, { force = false } = {}) {
   Object.assign(worldState(), {
     tab: 'map',
     place: null,
-    view: { x: 0, y: 0, z: 1 },
   })
   let atlasDone = false // карта мира кейсов показывается после входа
   const total = E.steps.length + 1 // последний шаг: мир игры

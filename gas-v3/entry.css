@@ -109,20 +109,6 @@ dialog .setting {
   font-style: italic;
   margin-bottom: 10px;
 }
-dialog .say {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 10px 14px;
-  color: var(--ink);
-  margin: 8px 0;
-}
-dialog .me {
-  text-align: right;
-  font-weight: 600;
-  color: var(--green);
-  margin: 8px 0 0;
-}
 
 .comparison {
   text-align: left;
@@ -249,31 +235,38 @@ dialog:has(.income-strip) {
   color: #fff;
   border-color: var(--green);
 }
+/* У схемы и подсказок свои колонки. Размер дома не зависит от выбранного отдела. */
+main:has(.wmap) {
+  padding: 0;
+  overflow: hidden;
+  background: #fefefe;
+  scrollbar-gutter: auto;
+}
+main:has(.wmap) > article,
+main:has(.wmap) .world {
+  height: 100%;
+  max-width: none;
+  padding: 0;
+}
 .wmap {
-  align-items: start;
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  gap: 14px;
+  grid-template-columns: clamp(254px, 24vw, 360px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--gap);
+  width: 100%;
+  height: 100%;
+  padding: 10px var(--pad);
+  container-type: size;
+  max-width: calc(440px + (100dvh - 154px) * var(--map-ratio));
+  margin: auto;
 }
 .mapimg {
   position: relative;
-  border-radius: 14px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  height: calc(100dvh - 250px);
-  width: auto;
-  max-width: 100%;
-  touch-action: none;
-  cursor: grab;
+  width: min(100%, 100cqh * var(--map-ratio));
+  aspect-ratio: var(--map-ratio);
+  justify-self: center;
   user-select: none;
-}
-.mapimg.moving {
-  cursor: grabbing;
-}
-.mapin {
-  position: absolute;
-  inset: 0;
-  transform-origin: 0 0;
 }
 .mapimg img {
   display: block;
@@ -281,36 +274,105 @@ dialog:has(.income-strip) {
   height: 100%;
   pointer-events: none;
 }
-.zoom {
-  position: absolute;
-  right: 10px;
-  top: 10px;
+.mapinfo {
   display: grid;
-  gap: 6px;
+  gap: 14px;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 6px;
 }
-.zoom button {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+.preparation,
+.wcard {
+  position: relative;
   border: 1px solid var(--line);
-  background: #fffaf0;
-  font: inherit;
-  font-size: 1.2em;
-  cursor: pointer;
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow: hidden;
 }
-.mhint {
-  position: absolute;
-  left: 10px;
-  bottom: 8px;
-  font-size: 0.8em;
-  background: #fffaf0cc;
-  border-radius: 8px;
-  padding: 3px 8px;
+.preparation,
+.wcard > div,
+.wcard.hint {
+  display: grid;
+  gap: 10px;
+  padding: clamp(14px, 1.3vw, 22px);
+}
+.preparation h1 {
+  font-size: clamp(23px, 1.9vw, 30px);
+  line-height: 1.12;
+}
+.preparation .bars,
+.wcard .link,
+.wcard h3,
+.wcard p {
+  margin: 0;
+}
+.preparation .bars i {
+  height: 8px;
+}
+.preparation summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--green);
+}
+.wcard img {
+  width: 100%;
+  display: block;
+  height: clamp(76px, 14dvh, 156px);
+  object-fit: cover;
+}
+.wcard .primary {
+  min-width: 0;
+  padding-inline: 8px;
+}
+.wcard .who {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+/* При открытой карточке действие уже выбрано, инструкция не нужна. */
+.mapinfo:has(.wcard) .preparation > :is(p, .foldbtn) {
+  display: none;
+}
+@media (max-height: 780px), (max-width: 1150px) {
+  .wcard > div,
+  .preparation {
+    padding: 12px 14px;
+    gap: 8px;
+  }
+  .wcard img {
+    height: 12dvh;
+  }
+}
+@media (max-height: 675px) {
+  .mapinfo:has(.wcard) .preparation .bars {
+    display: none;
+  }
+  .wcard img {
+    height: 9dvh;
+  }
+}
+dialog .wmap {
+  padding: 0;
+  height: min(60dvh, 450px);
+}
+@media (max-width: 960px), (max-height: 570px) {
+  .mapimg .pin {
+    font-size: 11px;
+    padding: 2px 6px 2px 2px;
+    gap: 3px;
+  }
+}
+@media (max-width: 740px) {
+  .wmap {
+    grid-template-columns: minmax(180px, 35%) minmax(0, 1fr);
+    padding-inline: 6px;
+  }
+  .mapimg .pin span {
+    display: none;
+  }
 }
 .pin {
   position: absolute;
-  transform: scale(calc(1 / var(--z, 1)));
-  transform-origin: 0 0;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -380,30 +442,6 @@ dialog:has(.income-strip) {
   font-size: 0.85em;
   flex: none;
 }
-.wcard {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  overflow: hidden;
-}
-.wcard img {
-  width: 100%;
-  display: block;
-  max-height: 150px;
-  object-fit: cover;
-}
-.wcard > div {
-  padding: 10px 14px 12px;
-}
-.wcard.hint {
-  padding: 12px 14px;
-}
-.wcard h3 {
-  margin: 0 0 4px;
-}
-.wcard p {
-  margin: 0 0 6px;
-}
 .count {
   margin: 10px 0 0;
   color: var(--ink);
@@ -461,7 +499,6 @@ dialog:has(.income-strip) {
   font-size: 0.9em;
 }
 @media (max-width: 1100px) {
-  .wmap,
   .wgrid {
     grid-template-columns: 1fr;
   }
@@ -499,11 +536,6 @@ dialog img.scene {
 }
 .wmain {
   padding: 16px 28px;
-}
-@media (min-width: 1101px) {
-  .wmain .wmap {
-    grid-template-columns: minmax(0, 1fr) 340px;
-  }
 }
 .whead .wtabs {
   flex-wrap: nowrap;
@@ -557,51 +589,10 @@ dialog img.scene {
   cursor: default;
 }
 
-.wmain .wcard img {
-  max-height: 96px;
-}
 .wmain .plink {
   padding: 4px 10px;
 }
 
-.wmain .mapimg {
-  height: calc(100dvh - 172px);
-}
-.wmain .wmap {
-  grid-template-columns: auto minmax(0, 1fr);
-}
-.wmain .wcard img {
-  max-height: 170px;
-}
-@media (max-width: 1100px) {
-  .wmain .wmap {
-    grid-template-columns: 1fr;
-  }
-}
-
-.wmain .mapimg {
-  height: calc(100dvh - 172px);
-  margin: 0 auto;
-}
-.wmain .wmap {
-  display: block;
-}
-.wcard.float {
-  position: absolute;
-  bottom: 12px;
-  width: min(360px, 40%);
-  box-shadow: 0 6px 24px #0004;
-  cursor: default;
-}
-.wcard.float.right {
-  right: 12px;
-}
-.wcard.float.left {
-  left: 12px;
-}
-.wcard.float img {
-  max-height: 120px;
-}
 .wclose {
   position: absolute;
   right: 8px;
@@ -615,21 +606,6 @@ dialog img.scene {
   font-size: 1.2em;
   cursor: pointer;
 }
-.zoom {
-  top: 10px;
-}
-
-.wcard.float {
-  width: min(320px, 30%);
-}
-.wcard.float img {
-  display: none;
-}
-.wcard.float > div {
-  padding-top: 14px;
-  padding-right: 40px;
-}
-
 /* Карта мира игры на всю рабочую область, без рамки. Фон совпадает с фоном картинки. */
 .wmain {
   padding: 0;
@@ -647,19 +623,6 @@ dialog img.scene {
   display: flex;
   align-items: center;
   justify-content: center;
-}
-.wmain .wmap {
-  width: 100%;
-  display: flex;
-  justify-content: center;
-}
-.wmain .mapimg {
-  height: auto;
-  width: min(100%, calc((100dvh - 134px) * 1672 / 941));
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
 }
 .wmain:has(.people, .wgrid, .words, .role) {
   display: block;
@@ -698,47 +661,6 @@ header:has(.wtabs) strong {
 }
 header:has(.wtabs) button {
   padding: 7px 9px;
-}
-.planning .mapimg {
-  width: min(100%, calc((100dvh - 224px) * 1.776));
-  margin: auto;
-}
-.planning .wmap {
-  display: block;
-}
-.planning .wcard.float {
-  max-height: 97%;
-  width: 43%;
-  top: 1.5%;
-  overflow: auto;
-}
-.planning .wcard.float img {
-  height: clamp(72px, 14vh, 155px);
-}
-.planning .wcard.float p {
-  font-size: 13px;
-  margin: 6px 0;
-}
-.planning .wcard.float .primary {
-  min-width: 120px;
-  padding: 8px 18px;
-}
-.planning article {
-  padding-bottom: 0;
-}
-.preparation {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 24px;
-  padding: 12px 0;
-}
-.preparation h1 {
-  font-size: 24px;
-}
-.preparation b {
-  font-weight: 500;
-  max-width: 58ch;
 }
 .pin.planned i {
   background: var(--green);
@@ -803,14 +725,6 @@ dialog {
 dialog:has(.world) {
   width: min(1100px, 96vw);
 }
-dialog .world .mapimg {
-  max-height: 64vh;
-  width: min(100%, 105vh);
-  margin: auto;
-}
-dialog .wmap {
-  display: block;
-}
 dialog .scene {
   max-height: 175px;
 }
@@ -832,17 +746,6 @@ main .reflection textarea {
   .cover .talk {
     width: 55%;
   }
-}
-.wcard.float img {
-  display: block;
-  object-fit: cover;
-  width: 100%;
-}
-.wmain .mapimg {
-  width: min(100%, calc((100dvh - 154px) * 1.776));
-}
-.planning .wcard.float {
-  bottom: auto;
 }
 dialog:has(.income-strip) {
   width: min(900px, 92vw);
@@ -944,9 +847,6 @@ header .wtabs {
 .planning .world:not(:has(.mapimg)) {
   padding: 0;
 }
-.planning:has(.people, .words, .wgrid, .role) .preparation {
-  display: none;
-}
 .planning:has(.people, .words, .wgrid, .role) .world {
   padding-top: 12px;
 }
@@ -961,13 +861,7 @@ header .wtabs {
   overflow: hidden;
 }
 .visits-access:focus-within {
-  position: absolute;
-  inset: 15% 20%;
-  z-index: 10;
-  background: var(--paper);
-  padding: 20px;
   display: grid;
-  grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
 header .player {
@@ -1211,77 +1105,6 @@ header .player b {
   cursor: not-allowed;
 }
 
-/* ===== Экран карты внутри игры: на всю рабочую область, фон белый, без рамок ===== */
-main:has(.wmap > .mapimg) {
-  padding: 0;
-  overflow: hidden;
-  background: #fefefe;
-  position: relative;
-}
-main:has(.wmap > .mapimg) > article {
-  max-width: none;
-  height: 100%;
-  padding: 0;
-  position: relative;
-}
-main:has(.wmap > .mapimg) .world {
-  height: 100%;
-  padding: 0;
-  display: block;
-}
-main:has(.wmap > .mapimg) .wmap {
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-main:has(.wmap > .mapimg) .mapimg {
-  height: auto;
-  width: min(100%, calc((100dvh - 134px) * 1672 / 941));
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  overflow: hidden;
-}
-main:has(.wmap > .mapimg) .preparation {
-  position: absolute;
-  z-index: 8;
-  top: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(720px, 60%);
-  text-align: center;
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 6px 16px;
-  box-shadow: 0 2px 12px #0001;
-}
-main:has(.wmap > .mapimg) .preparation h1 {
-  margin: 0;
-  font-size: 1.25em;
-}
-main:has(.wmap > .mapimg) .preparation b {
-  font-weight: 500;
-  font-size: 0.9em;
-}
-main:has(.wmap > .mapimg) .visits-access {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-}
-main:has(.wmap > .mapimg) .wcard.float {
-  background: #fff;
-}
-main:has(.wmap > .mapimg) .preparation {
-  display: block;
-}
-main:has(.wmap > .mapimg) .wcard.float img {
-  max-height: 84px;
-}
 .v1stage .loc.locked {
   background: none;
   color: var(--text);
@@ -1422,16 +1245,6 @@ body:has(.wmap > .mapimg),
   margin-top: 4px;
 }
 
-/* Карта в игре: пока открыта карточка отдела, плашка и подсказка не нужны и ничего не закрывают */
-main:has(.wcard.float) .preparation,
-.wmap:has(.wcard.float) .mhint {
-  display: none;
-}
-.mhint {
-  left: 50%;
-  transform: translateX(-50%);
-  white-space: nowrap;
-}
 .v1start input[aria-invalid='true'] {
   border-color: var(--warn);
 }
@@ -1496,16 +1309,6 @@ main:has(.wcard.float) .preparation,
 }
 .v1stage:has(.v1start) .v1pan {
   cursor: default;
-}
-
-/* Карточка отдела: если текст не помещается, она прокручивается и не обрезается */
-.wcard.float {
-  max-height: calc(100% - 24px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.wcard.float > div {
-  min-height: 0;
 }
 
 /* Итоги и сравнение с историей: содержимое занимает всю высоту, кнопки листания стоят внизу */
@@ -1610,18 +1413,82 @@ article:has(> .paging) .panel h2 {
 .panel label input[type='text'] {
   width: 100%;
 }
-.inbox {
-  margin-bottom: 12px;
+/* Документы и уточнения на шагах, на встречах и в Книжке. */
+.inbox,
+.asks,
+.meeting {
+  display: grid;
+  gap: 14px;
 }
-.inbox .doc {
-  padding: 8px 0;
-  border-top: 1px solid var(--line);
+.inbox,
+.asks {
+  margin-bottom: 18px;
 }
-.inbox .doc:first-of-type {
-  border-top: 0;
+.inbox h2,
+.asks h2,
+.asks .note,
+dialog .meeting > * {
+  margin: 0;
 }
-.inbox .doc p {
-  margin: 3px 0 0;
+.doc {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  text-align: left;
+  line-height: 1.5;
+}
+.doc-icon {
+  width: 44px;
+  height: 55px;
+  padding: 9px;
+  background: var(--wash);
+  color: var(--green);
+  border-radius: 10px;
+}
+.doc-content {
+  display: grid;
+  gap: 6px;
+  max-width: 86ch;
+}
+.doc .sender,
+.doc .prompt {
+  color: var(--green);
+  font-size: .92em;
+  font-weight: 600;
+}
+.doc .prompt {
+  margin-left: auto;
+  align-self: center;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+button.doc:hover {
+  border-color: var(--green);
+  background: var(--wash);
+}
+/* При разбиении Книжки на страницы заголовок и первый документ обёрнуты вместе. */
+dialog > :is(.doc, div:has(> .doc)) + :is(.doc, h3, div:has(> h3), .row),
+.doc + .pick {
+  margin-top: 14px;
+}
+dialog .meeting img.scene {
+  max-height: min(18dvh, 156px);
+}
+dialog .meeting .stack {
+  gap: 14px;
+  margin: 0;
+}
+dialog .recorded {
+  background: var(--wash);
+  border-radius: 12px;
+  padding: 10px 14px;
 }
 .factline {
   display: flex;
@@ -1655,17 +1522,6 @@ dialog > button.primary {
   margin-top: 18px;
 }
 
-.asks .choice {
-  width: 100%;
-  text-align: left;
-  margin-top: 6px;
-}
-.doc.answered {
-  background: var(--card);
-}
-.doc.answered p {
-  margin: 3px 0 0;
-}
 
 /* Лица из лент портретов */
 .avatar.face {
@@ -1692,15 +1548,6 @@ dialog > button.primary {
   width: 64px;
   height: 80px;
   overflow: visible;
-}
-/* Реплика в окне встречи: лицо, имя с двоеточием и текст */
-dialog .say {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-}
-dialog .say p {
-  margin: 0;
 }
 /* Вступление: Аркадий слева с лицом, ответы игрока справа, как в мессенджере */
 .talk .ark {
@@ -1740,10 +1587,6 @@ dialog .say p {
   max-width: 100%;
   width: auto;
   min-width: 0;
-}
-/* Камера на карте при встрече */
-.mapin {
-  transition: transform 0.7s ease;
 }
 /* Запись летит в Книжку и подсвечивает кнопку */
 .flyer {
@@ -1803,44 +1646,13 @@ dialog .agenda .gives {
   margin-top: 4px;
 }
 
-.doc.hasface {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-}
-.doc.hasface p {
-  margin: 3px 0 0;
-}
 .people > .factline,
 .people > p.factline {
   grid-column: 1 / -1;
 }
-/* Окно встречи как вступление: лицо слева, ответы игрока справа */
-dialog .say {
-  max-width: 62ch;
-}
-dialog .me {
-  display: block;
-  width: fit-content;
-  max-width: 46ch;
-  margin: 10px 0 8px auto;
-  background: var(--green);
-  color: #fff;
-  border-radius: 12px;
-  padding: 8px 14px;
-  font-weight: 500;
-  text-align: left;
-}
-dialog .recorded {
-  background: var(--wash);
-  border-radius: 12px;
-  padding: 10px 14px;
-  margin-top: 12px;
-}
 .daysleft {
   display: grid;
   gap: 6px;
-  margin: 4px 0 10px;
 }
 .daysleft span {
   font-weight: 600;
@@ -1890,8 +1702,6 @@ header>*{flex:0 0 auto}
 .pick{margin:4px 0 8px;font-weight:650;color:var(--green);font-size:.92em}
 .pagecount{margin:14px 0 0;font-weight:600;color:var(--green);font-size:.9em}
 .preparation .foldbtn{margin:0;white-space:nowrap}
-.preparation.folded{justify-content:flex-start;padding:6px 0}
-.daysleft small{display:block;max-width:42ch;font-size:12px;line-height:1.35}
 .cover.evening{margin:0 calc(-1 * var(--pad));padding-left:var(--pad);padding-right:var(--pad);background:#15221c;color:#f4f1e8}
 .cover.evening:before{background-image:linear-gradient(90deg,#15221c 2%,rgba(21,34,28,.55) 55%,rgba(21,34,28,.7)),var(--lab);inset:0;width:100%}
 .cover.evening>div{background:none}
@@ -1936,18 +1746,12 @@ dialog.wide{max-width:min(880px,94vw)}
 .eventtop{display:flex;justify-content:space-between;gap:10px}
 .event.bad .eventtop strong{color:var(--warn)}.event.good .eventtop strong{color:var(--green)}
 .event p{margin:6px 0;font-size:.93em;color:var(--ink)}.event small{color:var(--soft)}
-.doc.k-letter{background:#fff;border:1px solid #c9ccc4;border-top:6px double var(--green);border-radius:2px;box-shadow:0 2px 6px #0000000f}
-.doc.k-note{background:#fdf3bd;border:0;border-radius:2px 2px 18px 2px;box-shadow:2px 4px 10px #00000022;transform:rotate(-.4deg);padding:12px 14px}
-.doc.k-contract{background:#fffdf8;border:1px solid var(--ink);border-radius:0;font-family:Georgia,serif;padding:14px 18px}
-.doc.k-contract b{text-transform:uppercase;letter-spacing:.04em;font-size:.86em;border-bottom:1px solid var(--ink);display:block;padding-bottom:6px}
-.doc.k-mail{background:#eef3f8;border:1px solid #b9c8d8;border-radius:16px 16px 16px 2px;padding:12px 16px}
 .hero.desk:before,.hero.factory:before,.hero.company:before{background-size:cover;background-position:center}
 .hero.desk:before{background-image:linear-gradient(90deg,var(--paper),transparent 45%),var(--desk)}
 .hero.factory:before{background-image:linear-gradient(90deg,var(--paper),transparent 45%),var(--factory)}
 .hero.company:before{background-image:linear-gradient(90deg,var(--paper),transparent 45%),var(--company,var(--lab))}
 .hero.scene{min-height:clamp(150px,24vh,260px)}
 
-.preparation.folded .daysleft small,.preparation.folded .daysleft .bars{display:none}
 
 .reflblocks{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px;align-items:stretch}
 .reflblocks .panel{margin:0;display:flex;flex-direction:column}

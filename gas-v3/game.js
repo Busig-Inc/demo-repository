@@ -16,7 +16,7 @@ import {
   needs,
 } from './model.js'
 import { E } from './entry.texts.js'
-import { meetingBody, lead, inbox, eventOf, ask, MEET } from './scenes.js'
+import { docCard, meetingBody, lead, inbox, eventOf, ask, MEET } from './scenes.js'
 import { caseHtml, CASE } from './real.js'
 const CASE_COUNT = CASE.length
 import {
@@ -26,8 +26,6 @@ import {
   worldState,
   worldBody,
   worldTabs,
-  focusPlace,
-  resetView,
   faceOf,
 } from './world.js'
 import { talkHtml, talkDone, rushed } from './prologue.js'
@@ -47,9 +45,8 @@ const root = document.querySelector('#game'),
 const key = 'afg.gas.v3'
 let reflStatus = ''
 let justNoted = false
-// Камера возвращается к общему виду, когда окно встречи закрыто. Если игрок только что записал встречу, Книжка подсвечивается.
+// Если игрок только что записал встречу, Книжка подсвечивается.
 modal.addEventListener('close', () => {
-  if (s.page === 1) resetView()
   if (justNoted) {
     justNoted = false
     const b = root.querySelector('[data-a="book"]')
@@ -93,7 +90,7 @@ try {
 } catch {}
 const titles = [
   'Особо чистый газ',
-  'Подготовка: с кем поговорить',
+  'Подготовка: с кем поговорить',
   'Откуда взять финансирование',
   'На каких условиях привлекать финансирование?',
   'Как разделить время группы?',
@@ -178,13 +175,41 @@ const visitByPlace = {
   patent: 'lawyer',
   analysis: 'check',
 }
-const placeOf = Object.fromEntries(
-  Object.entries(visitByPlace).map(([p, v]) => [v, p]),
-)
+function visitCard(place) {
+  const k = visitByPlace[place]
+  if (!k) return '<p>С Аркадием вы уже поговорили.</p>'
+  const [, days, cost] = visits[k]
+  const reasons = locks(s, 'visits', k)
+  const action = s.done.includes(k)
+    ? btn('task:' + k, 'Прочитать запись', 'quiet')
+    : s.visits.includes(k)
+      ? btn('visits:' + k, 'Отменить запись', 'quiet')
+      : reasons.length
+        ? note(reasons.map((r) => r[1]).join('. '), true)
+        : btn('visits:' + k, 'Записаться на встречу', 'primary')
+  return `<p>${MEET[k].gives}</p><b>${dayWord(days)} · ${cost ? money(cost) : 'бесплатно'}</b>${action}`
+}
+function preparation() {
+  const total = s.rush ? 4 : 10
+  const summary = s.done.length
+    ? `<details><summary>Итоги встреч · ${s.done.length}</summary><ul class="gains">${s.done
+        .map((k) => {
+          const [name, days, cost] = visits[k]
+          return `<li><b>${name}</b> (${dayWord(days)}, ${cost ? money(cost) : 'без затрат'}). ${resultOf(k)}</li>`
+        })
+        .join('')}</ul></details>`
+    : ''
+  return `<section class="preparation">
+    <h1>${titles[1]}</h1>
+    <div class="daysleft"><span>Осталось ${m.days} из ${total} дн. · ${money(m.wallet)}</span>${bars(total - m.days, total)}</div>
+    ${s.hidePrep ? '' : `<p>${lead(s, 1)}</p>`}
+    ${btn('prep', s.hidePrep ? 'Показать подсказку' : 'Скрыть подсказку', 'link foldbtn')}
+    ${summary}
+  </section>`
+}
 function diary() {
-  const view = worldState()
   const map = document.createElement('div')
-  map.innerHTML = worldBody()
+  map.innerHTML = worldBody({ preparation: preparation(), visit: visitCard })
   for (const pin of map.querySelectorAll('.pin')) {
     const id = visitByPlace[pin.dataset.w.split(':')[1]]
     if (!id) continue
@@ -196,23 +221,6 @@ function diary() {
       !added && locks(s, 'visits', id).length > 0,
     )
     if (added) pin.querySelector('i').textContent = '•'
-  }
-  const card = map.querySelector('.wcard.float > div')
-  const k = visitByPlace[view.place]
-  if (card && k) {
-    const [, days, cost] = visits[k]
-    const reasons = locks(s, 'visits', k)
-    card.insertAdjacentHTML(
-      'beforeend',
-      note(spend(days, cost) + '. ' + MEET[k].gives) +
-        (s.done.includes(k)
-          ? btn('task:' + k, 'Прочитать запись', 'quiet')
-          : s.visits.includes(k)
-            ? btn('visits:' + k, 'Отменить запись', 'quiet')
-            : reasons.length
-              ? note(reasons.map((r) => r[1]).join('. '), true)
-              : btn('visits:' + k, 'Записаться на встречу', 'primary')),
-    )
   }
   const keyboardList =
     '<div class="visits-access">' +
@@ -227,65 +235,20 @@ function diary() {
           ),
     ) +
     '</div>'
-  return (
-    '<div class="preparation' + (s.hidePrep ? ' folded' : '') + '"><h1>' +
-    titles[1] +
-    '</h1>' +
-    daysLeft() +
-    btn('prep', s.hidePrep ? 'Показать подсказку' : 'Скрыть подсказку', 'link foldbtn') +
-    (s.hidePrep
-      ? ''
-      : s.done.length
-      ? '<b>Вы побывали на встречах: ' +
-        s.done.length +
-        '. Вот что вы узнали и чем за это заплатили.</b><ul class="gains">' +
-        s.done
-          .map(
-            (k) =>
-              '<li><b>' + visits[k][0] + '</b> (' + visits[k][1] + ' дн., ' + (visits[k][2] ? money(visits[k][2]) : 'без затрат') + '). ' + resultOf(k) + '</li>',
-          )
-          .join('') +
-        '</ul>' +
-        (s.visits.some((k) => !s.done.includes(k))
-          ? '<p>Запланированы, но ещё не состоялись: ' +
-            s.visits
-              .filter((k) => !s.done.includes(k))
-              .map((k) => visits[k][0])
-              .join(', ') +
-            '.</p>'
-          : '<p>Можно добавить ещё встречи, пока остались дни и деньги, или перейти к решению.</p>')
-      : '<b>' + lead(s, 1) + '</b>') +
-    '</div>' +
-    map.innerHTML +
-    keyboardList
-  )
+  map.querySelector('.mapinfo')?.insertAdjacentHTML('beforeend', keyboardList)
+  return map.innerHTML
 }
-/** Документы и ответы на вопросы: хранятся в Книжке, чтобы к ним можно было вернуться. */
-function daysLeft() {
-  const total = s.rush ? 4 : 10
-  return (
-    '<div class="daysleft"><span>Осталось ' +
-    m.days +
-    ' из ' +
-    total +
-    ' дн. · ' +
-    money(m.wallet) +
-    ' из 1 500 $</span>' +
-    bars(total - m.days, total) +
-    '<small>Тратить всё не обязательно: перейти к деньгам можно в любой момент. Неистраченные деньги останутся на счёте лаборатории.</small></div>'
-  )
-}
+/** Документы и ответы на вопросы хранятся в Книжке. */
 function mailbox() {
   const pages = [2, 3, 4, 5, 6, 7].filter((p) => s.page >= p)
-  const card = (d) => docCard(d)
   const docs = pages.flatMap((p) => inbox(s, m, p))
   const answers = pages.flatMap((p) =>
     ask(s, m, p)
       .filter((_, k) => (s.asked || []).includes(p + '-' + k))
-      .map(([who, q, a]) => card([who, q, a])),
+      .map(([who, q, a]) => docCard([who, q, a])),
   )
   return (
-    (docs.length ? '<h3>Пришедшие документы</h3>' + docs.map(card).join('') : '') +
+    (docs.length ? '<h3>Пришедшие документы</h3>' + docs.map((d) => docCard(d)).join('') : '') +
     (answers.length ? '<h3>Что вы уточнили</h3>' + answers.join('') : '')
   )
 }
@@ -335,8 +298,7 @@ const resultOf = (k) =>
 function meeting(k) {
   task = k
   const [name, , , , , result] = visits[k]
-  show(name, meetingBody(k, sequence, s.done.includes(k), result, btn, note, s.pick?.[k]))
-  if (s.page === 1 && placeOf[k]) focusPlace(placeOf[k])
+  show(name, meetingBody(k, sequence, s.done.includes(k), result, btn, s.pick?.[k]))
 }
 const GUESS = [
   ['inst', 'Бюджет университета', 'Попросить университет добавить денег'],
@@ -1528,17 +1490,6 @@ function paginate() {
 /** Событие шага 2–7: сначала документы и вопросы, и только потом решение. */
 const hasEvent = (i) => i >= 2 && i <= 7 && inbox(s, m, i).length > 0
 const inEvent = (i) => hasEvent(i) && !(s.read || []).includes(i)
-/** Карточка документа или ответа: лицо отправителя, если оно есть. */
-const DOCKIND = {
-  letter: ['Институт', 'Университет', 'Проректор', 'Проректор по учебной работе', 'Бухгалтерия', 'Дирекция института', 'Дирекция университета'],
-  note: ['Лена', 'Павел', 'Книжка'],
-  contract: ['Аркадий', 'Банк', 'Промышленный партнёр', 'Научный фонд', 'Сотрудник фонда', 'Заводы', 'Завод'],
-}
-const docKind = (from) => Object.keys(DOCKIND).find((k) => DOCKIND[k].includes(from)) || 'mail'
-const docCard = ([from, subject, body], cls = '') => {
-  const face = faceOf(from, 0, 'sm')
-  return `<div class="doc ${cls} k-${docKind(from)}${face ? ' hasface' : ''}">${face}<div><b>${from}. ${subject}</b><p>${body}</p></div></div>`
-}
 function eventHtml(i) {
   const [title, text] = eventOf(s, m, i)
   const docs = inbox(s, m, i)
@@ -1559,9 +1510,7 @@ function eventHtml(i) {
           'Что можно уточнить · ' + nAsked + ' из ' + qs.length,
           qs
             .map(([who, q, a], k) =>
-              asked.includes(i + '-' + k)
-                ? docCard([who, q, a], 'answered')
-                : `<button data-a="qa:${i}-${k}" class="choice"><span class="top"><b>${who}</b></span><span class="desc">${q}</span></button>`,
+              docCard([who, q, a], asked.includes(i + '-' + k) ? '' : 'qa:' + i + '-' + k),
             )
             .join('') +
             note('Ответы записываются в Книжку. Решать можно и не уточняя.'),
@@ -1708,7 +1657,7 @@ function show(title, body) {
   modal.innerHTML = `<div class="top"><h2>${title}</h2>${btn('close', 'Закрыть', 'link')}</div>${body}`
   if (!modal.open) modal.showModal()
   modal.scrollTop = 0
-  if (modal.querySelector('.world, .agenda, .say, .actsum')) return
+  if (modal.querySelector('.world, .agenda, .meeting, .actsum')) return
   if (modal.scrollHeight > modal.clientHeight + 1) {
     // заголовок не остаётся один внизу страницы: склеиваем его со следующим блоком
     for (const h of [...modal.children].slice(1)) {
@@ -1779,7 +1728,6 @@ function go(i) {
     Object.assign(worldState(), {
       tab: 'map',
       place: null,
-      view: { x: 0, y: 0, z: 1 },
     })
   if (i === 11 && s.page === 10) s.hp = 0
   s.page = i
@@ -2003,7 +1951,6 @@ function click(action) {
     if (!inAgenda) {
       modal.close()
       worldState().place = null
-      worldState().view = { x: 0, y: 0, z: 1 }
     }
   }
   if (op === 'obstacle') {
@@ -2207,12 +2154,12 @@ document.addEventListener('click', (e) => {
     e.target.closest('[data-w]')
   ) {
     const pin = e.target.closest('.pin')
-        if (worldClick(e)) {
+    if (worldClick(e)) {
       if (s.page !== 1) return show('Мир игры', worldHtml())
       render()
       if (pin)
         (
-          root.querySelector('.wcard [data-a]') ||
+          root.querySelector('.wcard [data-a^="visits:"], .wcard [data-a^="task:"]') ||
           root.querySelector('.wcard .wclose')
         )?.focus({ preventScroll: true })
       return

@@ -325,46 +325,8 @@ const ws = {
   tab: 'map',
   place: null,
   seen: new Set(),
-  view: { x: 0, y: 0, z: 1 },
 }
-const ZMAX = 4
-const clampView = (v) => {
-  v.z = Math.min(ZMAX, Math.max(1, v.z))
-  v.x = Math.min(0, Math.max(1 - v.z, v.x))
-  v.y = Math.min(0, Math.max(1 - v.z, v.y))
-  return v
-}
-/** Масштаб вокруг точки (cx, cy) в долях карты. */
-const zoomAt = (z2, cx, cy) => {
-  const v = ws.view
-  const z1 = v.z
-  const z = Math.min(ZMAX, Math.max(1, z2))
-  v.x = cx - ((cx - v.x) * z) / z1
-  v.y = cy - ((cy - v.y) * z) / z1
-  v.z = z
-  clampView(v)
-}
-const viewStyle = () =>
-  `transform:translate(${ws.view.x * 100}%,${ws.view.y * 100}%) scale(${ws.view.z});--z:${ws.view.z}`
 export const worldState = () => ws
-/** Камера: приблизить комнату, где идёт встреча, и вернуть общий вид. Меняем стиль уже нарисованной карты, чтобы работал переход. */
-const applyView = () => {
-  const el = document.querySelector('.mapin')
-  if (el) el.setAttribute('style', viewStyle())
-}
-export function focusPlace(id) {
-  const p = PLACES.find((x) => x.id === id)
-  if (!p) return
-  const z = 2,
-    cx = p.x / 100,
-    cy = p.y / 100
-  ws.view = clampView({ x: 0.5 - cx * z, y: 0.5 - cy * z, z })
-  applyView()
-}
-export function resetView() {
-  ws.view = { x: 0, y: 0, z: 1 }
-  applyView()
-}
 
 /** Обработка клика по кнопкам мира (data-w). Возвращает true, если клик был по миру: тогда нужно перерисовать. */
 export function worldClick(e) {
@@ -378,32 +340,29 @@ export function worldClick(e) {
     ws.seen.add(id)
   } else if (kind === 'close') {
     ws.place = null
-  } else if (kind === 'zoom') {
-    if (id === 'reset') ws.view = { x: 0, y: 0, z: 1 }
-    else zoomAt(ws.view.z * (id === 'in' ? 1.5 : 1 / 1.5), 0.5, 0.5)
   } else if (kind === 'person') {
     ws.tab = 'people'
   } else return false
   return true
 }
 
-function mapTab() {
+function mapTab({ preparation, visit } = {}) {
   const p = PLACES.find((x) => x.id === ws.place)
   const pins = PLACES.map(
     (x) =>
       `<button data-w="place:${x.id}" class="pin${x.id === ws.place ? ' on' : ''}${ws.seen.has(x.id) ? ' seen' : ''}" style="left:${x.x}%;top:${x.y}%" aria-label="${esc(x.name)}" aria-pressed="${x.id === ws.place}"><i>${x.n}</i><span>${esc(x.name)}</span></button>`,
   ).join('')
-  // карточка места лежит поверх карты на противоположной от места стороне
   const card = p
-    ? `<div class="wcard float ${p.x < 50 ? 'right' : 'left'}"><button data-w="close" class="wclose" aria-label="Закрыть">×</button><img src="${IMG}${p.img}" alt=""><div><h3>${esc(p.name)}</h3><p>${esc(p.what)}</p>${factsLine(p.facts || [])}<div class="who">${p.who
+    ? `<div class="wcard"><button data-w="close" class="wclose" aria-label="Закрыть карточку">×</button><img src="${IMG}${p.img}" alt=""><div><h3>${esc(p.name)}</h3><div class="who">${p.who
         .map((id) => PEOPLE.find((q) => q.id === id))
         .map(
           (q) =>
             `<button data-w="person:${q.id}" class="link">${esc(q.name)}</button>`,
         )
-        .join(' ')}</div></div></div>`
+        .join(' ')}</div>${visit ? visit(p.id) : `<p>${esc(p.what)}</p>`}${factsLine(p.facts || [])}</div></div>`
     : ''
-  return `<div class="wmap"><div class="mapimg" style="aspect-ratio:${MAP.w} / ${MAP.h}"><div class="mapin" style="${viewStyle()}"><img src="${IMG}${MAP.file}" alt="Схема здания: четыре этажа, в каждом два отдела" draggable="false">${pins}</div><div class="zoom"><button data-w="zoom:in" aria-label="Приблизить">+</button><button data-w="zoom:out" aria-label="Отдалить">−</button><button data-w="zoom:reset" aria-label="Вся карта">⌂</button></div>${card}<span class="mhint">${p ? '' : 'Нажмите на отдел, чтобы узнать, что в нём происходит. '}Колесо мыши приближает, карту можно перетаскивать.</span></div></div>`
+  const hint = preparation || (card ? '' : '<p class="wcard hint">Выберите отдел на схеме.</p>')
+  return `<div class="wmap" style="--map-ratio:${MAP.w / MAP.h}"><div class="mapinfo">${hint}${card}</div><div class="mapimg"><img src="${IMG}${MAP.file}" alt="Схема здания: четыре этажа, в каждом два отдела" draggable="false">${pins}</div></div>`
 }
 
 function peopleTab() {
@@ -449,79 +408,11 @@ export const worldTabs = (active = true) =>
     ([id, n]) =>
       `<button data-w="tab:${id}" role="tab" aria-selected="${active && ws.tab === id}" class="${active && ws.tab === id ? 'on' : ''}">${n}</button>`,
   ).join('')}</nav>`
-export const worldBody = () =>
-  `<div class="world">${{ map: mapTab, people: peopleTab, budget: budgetTab, words: wordsTab, role: roleTab }[ws.tab]()}</div>`
+export const worldBody = (options) =>
+  `<div class="world">${{ map: mapTab, people: peopleTab, budget: budgetTab, words: wordsTab, role: roleTab }[ws.tab](options)}</div>`
 export const worldSeen = () => ws.seen.size
 export const worldTotal = PLACES.length
 export const worldHtml = () => worldTabs() + worldBody()
-
-// Приближение и сдвиг карты: колесо мыши и перетаскивание. Состояние хранится в ws.view и переживает перерисовку.
-if (typeof document !== 'undefined') {
-  let drag = null
-  let swallow = false
-  const apply = (box) => {
-    const el = box.querySelector('.mapin')
-    if (el) el.setAttribute('style', viewStyle())
-  }
-  document.addEventListener(
-    'wheel',
-    (e) => {
-      const box = e.target.closest?.('.mapimg')
-      if (!box || e.target.closest('.wcard')) return
-      e.preventDefault()
-      const r = box.getBoundingClientRect()
-      zoomAt(
-        ws.view.z * Math.exp(-e.deltaY * 0.002),
-        (e.clientX - r.left) / r.width,
-        (e.clientY - r.top) / r.height,
-      )
-      apply(box)
-    },
-    { passive: false },
-  )
-  document.addEventListener('pointerdown', (e) => {
-    const box = e.target.closest?.('.mapimg')
-    if (!box || e.target.closest('.zoom, .wcard') || e.button !== 0) return
-    drag = { box, x: e.clientX, y: e.clientY, moved: false }
-  })
-  document.addEventListener('pointermove', (e) => {
-    if (!drag) return
-    const dx = e.clientX - drag.x
-    const dy = e.clientY - drag.y
-    if (!drag.moved && Math.hypot(dx, dy) < 5) return
-    drag.moved = true
-    const r = drag.box.getBoundingClientRect()
-    ws.view.x += dx / r.width
-    ws.view.y += dy / r.height
-    clampView(ws.view)
-    drag.x = e.clientX
-    drag.y = e.clientY
-    drag.box.classList.add('moving')
-    apply(drag.box)
-  })
-  const end = () => {
-    if (!drag) return
-    if (drag.moved) {
-      swallow = true
-      setTimeout(() => (swallow = false), 0)
-    }
-    drag.box.classList.remove('moving')
-    drag = null
-  }
-  document.addEventListener('pointerup', end)
-  document.addEventListener('pointercancel', end)
-  // клик после перетаскивания не должен открывать место
-  document.addEventListener(
-    'click',
-    (e) => {
-      if (swallow) {
-        e.stopPropagation()
-        e.preventDefault()
-      }
-    },
-    true,
-  )
-}
 
 // Картинки мест, портреты и иллюстрации экранов подгружаются заранее, пока игрок читает вход и знакомство,
 // чтобы карточки на карте не ждали фото.

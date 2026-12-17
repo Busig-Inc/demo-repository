@@ -221,28 +221,36 @@ const esc = (t) =>
         c
       ],
   )
-const line = ([who, text]) =>
-  `<div class="say">${faceOf(who, 0, 'md')}<p><b>${esc(who)}:</b> ${esc(text)}</p></div>`
+const documentIcon = '<svg class="doc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h6"/></svg>'
+/** Один формат для письма, вопроса и ответа, в том числе в Книжке. */
+export function docCard([who, subject, body], action = '') {
+  const title = subject ? `<b>${esc(subject)}</b>` : ''
+  const answer = !action && body ? `<span class="doc-body">${esc(body)}</span>` : ''
+  const content = `${faceOf(who, 0, 'sm') || documentIcon}<span class="doc-content"><span class="sender">${esc(who)}</span>${title}${answer}</span>`
+  return action
+    ? `<button class="doc" data-a="${action}">${content}<span class="prompt">Спросить</span></button>`
+    : `<div class="doc">${content}</div>`
+}
 
 /** Тело окна встречи. asked: номера вопросов, которые игрок уже задал. */
-export function meetingBody(k, asked, done, result, btn, note, picked) {
+export function meetingBody(k, asked, done, result, btn, picked) {
   const M = MEET[k]
   const P = M.pick
   const chosen = P && picked !== undefined && picked !== null ? P.opts[picked] : null
   const pickHtml = chosen
-    ? `<p class="me">${esc(chosen[0])}</p>${line(['Лена', chosen[1]])}`
+    ? docCard(['Лена', chosen[0], chosen[1]])
     : ''
-  const head = `<img class="scene" src="${resourceRoot}illustrations/gas/${IMGS[k]}.jpeg" alt=""><p class="setting">${esc(M.setting)}</p>${line(M.open)}`
+  const head = `<div class="meeting"><img class="scene" src="${resourceRoot}illustrations/gas/${IMGS[k]}.jpeg" alt=""><p class="setting">${esc(M.setting)}</p>${docCard([M.open[0], '', M.open[1]])}`
   const heard = M.ask
     .map(([q, a], i) =>
-      asked.includes(i) || done ? `<p class="me">${esc(q)}</p>${line(a)}` : '',
+      asked.includes(i) || done ? docCard([a[0], q, a[1]]) : '',
     )
     .join('') + pickHtml
   if (done)
-    return head + heard + `<div class="recorded"><b>Запись в Книжке.</b> ${esc(chosen ? chosen[2] : M.result || result)}</div>`
+    return head + heard + `<div class="recorded"><b>Запись в Книжке.</b> ${esc(chosen ? chosen[2] : M.result || result)}</div></div>`
   const left = M.ask
-    .map(([q], i) =>
-      asked.includes(i) ? '' : btn('ask:' + i, esc(q), 'quiet'),
+    .map(([q, [who]], i) =>
+      asked.includes(i) ? '' : docCard([who, q], 'ask:' + i),
     )
     .join('')
   const all = P ? !!chosen : asked.length >= 1
@@ -258,26 +266,24 @@ export function meetingBody(k, asked, done, result, btn, note, picked) {
       : '') +
     (all
       ? `<div class="stack">${btn('note', 'Записать', 'primary')}</div>`
-      : '')
+      : '') +
+    '</div>'
   )
 }
 
 /** Подводка к каждому экрану: что произошло и почему нужно решать. */
 export function lead(s, page) {
-  if (s.talk?.[0] === 2 && page === 1)
-    return 'У вас десять дней на подготовку научного плана.'
   if (
     (s.talk?.[0] === 2 && page === 2) ||
     (s.funds?.includes('science') && [3, 4].includes(page))
   )
     return ''
-  const rushed = s.talk?.[2] === 1
   const known =
     s.visits?.includes('expo') ||
     s.plan?.includes('buyers')
   return (
     {
-      1: `Аркадий позвонит через ${rushed ? '4 дня' : '10 дней'} и будет ждать ответа. До этого нужно понять, нужна ли лаборатории вторая установка и, если нужна, откуда взять на неё деньги. На это у вас есть ${rushed ? '4 дня' : '10 дней'} и 1 500 $. Узнавать можно на встречах: каждая занимает несколько дней, а некоторые стоят денег. Проводить все встречи и тратить всё не нужно. Выберите на карте отдел, прочитайте, чем он занимается, и запишитесь на встречу с его сотрудником.`,
+      1: 'Выберите отдел и запишитесь на встречу.',
       2: 'Решите, что делать с возможностью.',
       3: 'Вы выбрали источники финансирования, и от них пришли документы. Прочитайте их и решите, какие условия принять.',
       4: 'Установка запущена.',
