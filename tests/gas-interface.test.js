@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { docCard, MEET, meetingBody } from '../gas-v3/scenes.js'
 import { PLACES, worldBody, worldState } from '../gas-v3/world.js'
+import { storageKey } from '../gas-v3/config.js'
 
 function fragment(html) {
   const box = document.createElement('div')
@@ -10,6 +11,13 @@ function fragment(html) {
 }
 
 describe('Подготовка', () => {
+  it('нумерует отделы слева направо и сверху вниз, начиная с патентного бюро', () => {
+    const ordered = [...PLACES].sort((a, b) => a.y - b.y || a.x - b.x)
+    expect(ordered.map(({ n }) => n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+    expect(ordered[0].name).toBe('Патентное бюро')
+    expect(MEET.lawyer.setting).toContain(ordered[0].name)
+  })
+
   it('подсказка и карточка каждого отдела находятся вне схемы с восемью кнопками', () => {
     const state = worldState()
     const previous = state.place
@@ -26,6 +34,15 @@ describe('Подготовка', () => {
       state.place = previous
     }
   })
+})
+
+it('разделяет данные двух версий на одном домене', () => {
+  for (const id of ['player', 'onboarded', 'gas.v3', 'gas.v3.finished', 'reflection', 'live', 'outbox']) {
+    expect(storageKey(id, '/demo-repository/')).toBe('afg.' + id)
+    for (const path of ['v2/', 'v2/index.html', 'v2/gas-v3/']) {
+      expect(storageKey(id, '/demo-repository/' + path)).toBe('afg.v2.' + id)
+    }
+  }
 })
 
 describe('Документы и уточнения', () => {

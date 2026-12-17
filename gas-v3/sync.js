@@ -1,8 +1,8 @@
 // Отправка результата в Google Таблицу через Apps Script и запасной вариант: скачать файл.
-import { CONFIG } from './config.js'
+import { CONFIG, storageKey } from './config.js'
 import { getPlayer } from './entry.js'
 
-const BOX = 'afg.outbox'
+const BOX = storageKey('outbox')
 const VERSION = '0.5'
 
 /** Собирает один пакет результата. kind: 'final' после кризиса, 'reflection' после ответов. */
@@ -102,7 +102,7 @@ export function download(p) {
 }
 
 /** Отметки о ходе игры для ведущего: кто на каком шаге, что выбрал и что с деньгами. */
-const LIVE = 'afg.live'
+const LIVE = storageKey('live')
 let lastMark = ''
 export function progress(data) {
   const p = getPlayer()

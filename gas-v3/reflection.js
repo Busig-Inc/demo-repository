@@ -1,6 +1,6 @@
 // Рефлексия после сравнения с историей: вопросы, сохранение ответов в браузере.
-import { CONFIG } from './config.js'
-const KEY = 'afg.reflection'
+import { CONFIG, storageKey } from './config.js'
+const KEY = storageKey('reflection')
 
 export const QUESTIONS = [
   // Идентификаторы не менять: по ним ответы читает страница ведущего и таблица.

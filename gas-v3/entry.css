@@ -563,9 +563,6 @@ dialog img.scene {
   margin: 6px 0 12px;
   opacity: 0.7;
 }
-.talk .primary {
-  margin-top: 14px;
-}
 
 .pager {
   display: grid;
@@ -1463,8 +1460,8 @@ button.doc:hover {
   border-color: var(--green);
   background: var(--wash);
 }
-/* При разбиении Книжки на страницы заголовок и первый документ обёрнуты вместе. */
-dialog > :is(.doc, div:has(> .doc)) + :is(.doc, h3, div:has(> h3), .row),
+dialog > .doc + :is(.doc, h3, .row),
+.panel:not(.asks, .inbox) > .doc + .doc,
 .doc + .pick {
   margin-top: 14px;
 }
@@ -1567,17 +1564,6 @@ dialog > button.primary {
   text-align: left;
   margin-left: auto;
 }
-.talk .end ~ .primary,
-.talk .primary {
-  margin-top: 16px;
-  align-self: start;
-}
-.talk .cover-btn,
-.cover .talk > .primary {
-  max-width: 100%;
-  width: auto;
-  min-width: 0;
-}
 /* Запись летит в Книжку и подсвечивает кнопку */
 .flyer {
   position: fixed;
@@ -1608,15 +1594,6 @@ header button.pulse {
   width: 100%;
   text-align: left;
   margin-top: 8px;
-}
-.cover .talk > button.primary,
-.cover .talk > .step ~ button.primary {
-  justify-self: start;
-  align-self: start;
-  width: auto;
-  min-width: 160px;
-  padding-left: 32px;
-  padding-right: 32px;
 }
 
 dialog .agenda {
@@ -1684,7 +1661,6 @@ header>*{flex:0 0 auto}
 .meavatar.big{width:96px;height:96px}
 .mine{margin:6px 0 10px}
 .mine-say{display:flex;gap:10px;align-items:flex-start;justify-content:flex-end}
-.cover .talk .primary[disabled]{opacity:.5;cursor:not-allowed}
 .looks{display:flex;gap:10px;flex-wrap:wrap}
 .look{width:68px;height:68px}
 
@@ -1693,13 +1669,11 @@ header>*{flex:0 0 auto}
 .preparation .foldbtn{margin:0;white-space:nowrap}
 .cover.evening{margin:0 calc(-1 * var(--pad));padding-left:var(--pad);padding-right:var(--pad);background:#15221c;color:#f4f1e8}
 .cover.evening:before{background-image:linear-gradient(90deg,#15221c 2%,rgba(21,34,28,.55) 55%,rgba(21,34,28,.7)),var(--lab);inset:0;width:100%}
-.cover.evening>div{background:none}
 .cover.evening h1,.cover.evening p,.cover.evening .setting{color:#f4f1e8}
 .cover.evening .tag,.cover.evening .pick{color:#a9d8b8}
 .cover.evening .ark p,.cover.evening .choice,.cover.evening .choice *,.cover.evening .me,.cover.evening .end,.cover.evening .end b{color:var(--ink)}
 .cover.evening .ark p,.cover.evening .end{background:#fff;border-radius:12px;padding:10px 14px}
 .cover.evening .link{color:#a9d8b8}
-.cover.evening .primary{background:#f4f1e8;border-color:#f4f1e8;color:#15221c}
 /* списки мира: не центрировать по высоте, иначе верх обрезается и до него не долистать */
 .wmain .world:has(.people, .wgrid, .words, .role){display:block;height:auto;min-height:100%}
 /* на последней карточке под разбором есть подпись: она идёт вниз, а не сбоку */

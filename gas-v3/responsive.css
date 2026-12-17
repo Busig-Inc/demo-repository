@@ -27,9 +27,14 @@ dialog > .top .link { flex: none; white-space: nowrap; min-height: 40px }
   box-shadow: 0 2px 6px #0003;
 }
 .scroll-cue span { display: none }
+footer .scroll-cue { position: static; flex: none; margin-inline: auto }
+dialog .top .scroll-cue { position: static; flex: none; margin-left: auto }
+dialog .top .scroll-cue span { display: none }
+footer:has(.scroll-cue) > :is(span, small):empty { display: none }
+footer:has(.scroll-cue[hidden]) .primary { margin-left: auto }
 @media (min-width: 801px) {
-  .scroll-cue { width: auto; height: 38px; gap: 6px; padding-inline: 14px }
-  .scroll-cue span { display: inline; font-size: 13px }
+  footer .scroll-cue { width: auto; height: 38px; gap: 6px; padding-inline: 14px }
+  footer .scroll-cue span { display: inline; font-size: 13px }
 }
 header.more-right { mask-image: linear-gradient(to left, transparent, black 2rem) }
 header .wtabs { flex-wrap: nowrap }
@@ -92,10 +97,14 @@ header .wtabs button.on:focus-visible { outline-color: white }
   footer { padding: 7px 10px max(7px, env(safe-area-inset-bottom)); gap: 6px; font-size: .92em }
   footer button { gap: 4px; text-align: center; padding: 7px; line-height: 1.2 }
   footer .quiet { padding: 7px }
+  footer:has([data-e=skip]) { flex-wrap: wrap }
+  footer [data-e=skip] { order: 1; flex-basis: 100% }
+  footer .scroll-cue { width: 40px; padding: 0 }
   footer:has([data-a=agenda]) { display: grid; grid-template-columns: auto minmax(0, 1fr) }
   footer [data-a=agenda] { grid-column: 2; grid-row: 1 }
-  footer:has([data-a=agenda]) .primary { grid-column: 1/-1 }
-  footer:empty, footer:not(:has(button)), footer .wcount { display: none }
+  footer:has([data-a=agenda]) .primary { grid-column: 1/-1; margin: 0 }
+  footer:has([data-a=agenda]) .scroll-cue:not([hidden]) + .primary { grid-column: 2 }
+  footer:empty, footer:not(:has(button:not([hidden]))), footer .wcount { display: none }
   main { scrollbar-gutter: auto }
   .grid, .reflblocks, .people, .sources, .wgrid, .world .words,
   .caseflow .real, .planning .people, dialog .agenda { grid-template-columns: minmax(0, 1fr) }
@@ -173,7 +182,7 @@ header .wtabs button.on:focus-visible { outline-color: white }
     gap: 6px;
     background: transparent;
   }
-  .v1stage .v1bar { order: -1; position: static; padding: 0; align-items: center }
+  .v1stage .v1bar { order: -1; position: static; padding: 0; align-items: center; gap: 8px }
   .v1case { padding: 8px; max-width: 66% }
   .v1case img { width: 100% }
   .v1legend, .v1zoom { display: none }

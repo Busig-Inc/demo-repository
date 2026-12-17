@@ -1,6 +1,7 @@
 // Вход и знакомство. Подключается одной строкой в game.js (см. ИНСТРУКЦИЯ_РАЗРАБОТЧИКУ.md).
 // Кнопки здесь используют data-e, поэтому обработчик игры (button[data-a]) их не видит.
 import { E } from './entry.texts.js'
+import { storageKey } from './config.js'
 import { atlasHtml, atlasSelect, atlasZoom } from './atlas.js'
 import { resourceRoot } from './resources.js'
 import {
@@ -13,8 +14,8 @@ import {
   focusPerson,
 } from './world.js'
 
-const PLAYER = 'afg.player'
-const DONE = 'afg.onboarded'
+const PLAYER = storageKey('player')
+const DONE = storageKey('onboarded')
 
 export const getPlayer = () => {
   try {

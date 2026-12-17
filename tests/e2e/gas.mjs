@@ -2,6 +2,7 @@ import { createRequire } from 'node:module'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { TALK } from '../../gas-v3/prologue.js'
+import { storageKey } from '../../gas-v3/config.js'
 import { CASE } from '../../gas-v3/real.js'
 import { model } from '../../gas-v3/model.js'
 import { verdict } from '../../gas-v3/verdict.js'
@@ -17,9 +18,11 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
 await page.route('**/*', (route) => route.request().method() === 'POST' ? route.fulfill({ status: 204 }) : route.continue())
 
 const button = (a) => page.locator(`[data-a="${a}"]:visible`).first()
-const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('afg.gas.v3')))
+const saveKey = storageKey('gas.v3', new URL(base).pathname)
+const reflectionKey = storageKey('reflection', new URL(base).pathname)
+const state = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), saveKey)
 const restore = async (s) => {
-  await page.evaluate((s) => localStorage.setItem('afg.gas.v3', JSON.stringify(s)), s)
+  await page.evaluate(([key, data]) => localStorage.setItem(key, JSON.stringify(data)), [saveKey, s])
   await page.reload()
 }
 // Разветвления проходят через кнопки игры. Снимки состояния используются только на общих развилках.
@@ -117,6 +120,35 @@ async function checkMapLayout() {
   }
   await page.setViewportSize(viewport)
 }
+async function checkIntroScroll() {
+  const cue = page.locator('footer .scroll-cue')
+  await cue.waitFor({ state: 'visible' })
+  const button = page.locator('footer .primary')
+  const visible = await button.evaluate((el) => {
+    const b = el.getBoundingClientRect()
+    const pane = document.querySelector('main').getBoundingClientRect()
+    return b.top >= pane.bottom && b.bottom <= innerHeight &&
+      [b.left + 5, b.right - 5].every((x) => document.elementFromPoint(x, b.top + b.height / 2)?.closest('button') === el)
+  })
+  assert.ok(visible, 'Нижняя кнопка перекрыта')
+  await cue.click()
+  await page.waitForFunction(() => document.querySelector('main').scrollTop > 0)
+  await page.locator('main').evaluate((el) => el.scrollTo({ top: el.scrollHeight, behavior: 'instant' }))
+  await cue.waitFor({ state: 'hidden' })
+}
+async function checkDocuments() {
+  await play('book')
+  const styles = await page.locator('.asks .doc, .inbox .doc, dialog .doc').evaluateAll((cards) =>
+    cards.map((card) => {
+      const style = getComputedStyle(card)
+      return [style.backgroundColor, style.border, style.borderRadius, style.padding, style.boxShadow]
+    }),
+  )
+  assert.ok(await page.locator('dialog .doc').count() > 0)
+  assert.ok(await page.locator('.asks .doc').count() > 0)
+  for (const style of styles) assert.deepEqual(style, styles[0])
+  await play('close')
+}
 async function route(sources, bank, ending, opts = {}) {
   const pure = sources === 'science'
   await play(choices('funds', sources) + ' next')
@@ -189,7 +221,7 @@ async function route(sources, bank, ending, opts = {}) {
   await play('restart reset')
   assert.equal((await state()).page, 0)
   assert.deepEqual((await state()).funds, [])
-  assert.equal(await page.evaluate(() => localStorage.getItem('afg.reflection')), null)
+  assert.equal(await page.evaluate((key) => localStorage.getItem(key), reflectionKey), null)
   console.log('OK', sources, shown, verdict(m, s).ending)
 }
 
@@ -205,7 +237,20 @@ try {
   assert.ok(await page.locator('.v1drawer button').isDisabled())
   await page.locator('[data-id="gas"]').click()
   await entry('case')
-  for (let i = 0; i < 4; i++) await entry('next')
+  const viewport = page.viewportSize()
+  await page.setViewportSize({ width: 1366, height: 640 })
+  for (let step = 1; step <= 4; step++) {
+    if (step === 1 || step === 3) await checkIntroScroll()
+    await entry('next')
+  }
+  for (const [width, height] of [[1366, 640], [320, 568]]) {
+    await page.setViewportSize({ width, height })
+    await button('allcases').click()
+    await entry('skip')
+    await checkIntroScroll()
+    assert.ok(await page.locator('footer [data-a="medone"]').isVisible())
+  }
+  await page.setViewportSize(viewport)
   const intro = await state()
   for (const [a] of TALK[0][1].entries()) {
     for (const [b] of TALK[1][1].entries()) {
@@ -224,6 +269,7 @@ try {
   const prep = await state()
   await checkMapLayout()
   await prepare(['pavel', 'early', 'lawyer'])
+  await checkDocuments()
   await play('fork:own guess:bank guessdone funds:loan')
   const cash = page.locator('[data-cash=loan]')
   for (const value of ['60.00', '60,00', '-6000', '6e3', '6000abc', '5999', '6001', '0', '6 000', '6\u00a0000', '6\u202f000']) {

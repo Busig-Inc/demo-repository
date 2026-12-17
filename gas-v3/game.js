@@ -1,4 +1,5 @@
 import { watchScroll } from './scrollhint.js'
+import { isV2, storageKey } from './config.js'
 import { parseDollars, contractIndex } from './navigation.js'
 import {
   initial,
@@ -31,7 +32,7 @@ import {
   worldTabs,
   faceOf,
 } from './world.js'
-import { talkHtml, talkDone, rushed } from './prologue.js'
+import { talkHtml, introAction, rushed } from './prologue.js'
 import { gate, playerChip, helpBody, signOutBody, signOut } from './entry.js'
 import { factsBody, factsLine, BY_PAGE } from './facts.js'
 import { resourceRoot } from './resources.js'
@@ -45,7 +46,7 @@ import {
 import { packet, send, flush, download, progress } from './sync.js'
 const root = document.querySelector('#game'),
   modal = document.querySelector('dialog')
-const key = 'afg.gas.v3'
+const key = storageKey('gas.v3')
 let reflStatus = ''
 let justNoted = false
 let meetingTimer
@@ -165,7 +166,7 @@ const option = (group, k, title, desc, pic = '') => {
 }
 const selected = (k) => s.funds.includes(k)
 const book = () =>
-  s.done.map((k) => row(visits[k][0], resultOf(k))).join('') ||
+  s.done.map((k) => docCard([visits[k][0], '', resultOf(k)])).join('') ||
   note('Здесь появятся записи после встреч.')
 function intro() {
   return talkHtml(s, new URLSearchParams(location.search).has('dev'))
@@ -1527,10 +1528,12 @@ const screens = [
   history,
   finale,
 ]
-const devLink = () =>
-  new URLSearchParams(location.search).has('dev')
-    ? `<a href="${location.pathname.endsWith('/gas-v3/') || location.pathname.endsWith('/gas-v3/index.html') ? '../insulin.html' : './insulin.html'}">← Демо «Инсулин»</a>`
-    : '<span></span>'
+const devLink = () => {
+  if (!new URLSearchParams(location.search).has('dev')) return '<span></span>'
+  const nested = /\/gas-v3\/(index\.html)?$/.test(location.pathname)
+  const root = '../'.repeat(Number(nested) + Number(isV2())) || './'
+  return `<a href="${root}insulin.html">← Демо «Инсулин»</a>`
+}
 let sheet = 0
 let pageCount = 1
 const FACTKEY = { emp: 1, start: 1, frp: 1, istc: 1, deal: 1, know: 1, f217: 1, bayh: 1, fra: 1 }
@@ -1731,12 +1734,14 @@ function render(reset = false, turn = 0) {
               : ''
       : ''
   const forkNeeded = i === 2 && inEvent(i) && s.talk?.[0] !== 2 && !s.fork
-  const nextLabel = forkNeeded ? 'Выберите, что делать' : inEvent(i) ? 'К решению' : next
+  const action = i === 0 ? introAction(s) : i === 12 ? '' : 'next'
+  const nextLabel = i === 0 && action !== 'next' ? 'Дальше'
+    : forkNeeded ? 'Выберите, что делать' : inEvent(i) ? 'К решению' : next
   root.innerHTML = `<header><strong>Архитектура финансирования</strong>${i >= 1 && i <= 7 ? worldTabs(i === 1) : '<span>Кейс 01 · Особо чистый газ</span>'}<div class="progress">${i > 0 && i < 8 ? 'Акт ' + (i < 5 ? 'I' : i < 7 ? 'II' : 'III') + ' · шаг ' : i > 7 ? 'Итоги' : 'Вступление'}${i > 0 && i < 8 ? bars(i, 7) + i + ' / 7' : ''}</div>${i >= 1 && i <= 7 ? '' : btn('worldopen', 'Мир', 'book')}${btn('allcases', 'Все кейсы', 'book')}${btn('help', 'Как играть', 'book')}${btn('facts', 'Факты', 'book')}${btn('book', icon('book') + ' Книжка', 'book')}${playerChip()}</header>
  <main class="${i === 1 ? 'planning' : ''}"><article>${i === 9 ? actSummary(3) : ''}${inEvent(i) ? eventHtml(i) : withExtras(i, screens[i]())}</article></main>
  <footer>${i ? btn('back', icon('back') + (i === 10 ? 'К карте пути' : i === 12 ? 'К выводам' : 'Назад'), 'quiet') : devLink()}
  ${i === 1 ? btn('agenda', 'Ежедневник · ' + m.days + ' дн. · ' + money(m.wallet), 'quiet') : ''}<small role="status">${why || resetNotice || (i > 0 && i < 8 ? 'Суммы и условия учебные' : '')}</small>
- ${i === 0 || i === 12 ? '' : btn('next', nextLabel + icon('next'), 'primary', disabled || forkNeeded)}</footer>`
+ ${action ? btn(action, nextLabel + icon('next'), 'primary', disabled || forkNeeded) : ''}</footer>`
   progress({
     step: s.page,
     stepName: titles[s.page],
@@ -2321,7 +2326,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-e]')
   if (!b) return
   if (b.dataset.e === 'signout')
-    signOut([key, key + '.finished', 'afg.reflection'])
+    signOut([key, key + '.finished', storageKey('reflection')])
   if (b.dataset.e === 'close') modal.close()
   if (b.dataset.e === 'again') {
     modal.close()

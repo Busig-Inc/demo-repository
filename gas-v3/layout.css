@@ -180,6 +180,7 @@ article:has(.cover:not(.evening)) {
 }
 .cover > div {
   width: var(--cover-column);
+  padding-right: 12px;
   display: grid;
   gap: clamp(14px, 2.4vh, 30px);
 }
@@ -548,10 +549,6 @@ summary {
 .plate:before {
   z-index: 0;
   pointer-events: none;
-}
-.cover > div {
-  background: linear-gradient(90deg, var(--paper) 60%, transparent);
-  padding-right: 12px;
 }
 .cover small {
   color: var(--ink);

@@ -14,19 +14,27 @@ export function watchScroll(root, dialog) {
   }
   function update() {
     frame = null
-    const host = dialog.open ? dialog : document.body
-    if (cue.parentElement !== host) host.append(cue)
     pane = dialog.open ? dialog : root.querySelector('main, .v1stage:has(.v1drawer)')
     const card = pane?.querySelector('.mapinfo, .v1drawer')
     if (card && card.scrollHeight > card.clientHeight + 1) pane = card
-    if (pane && pane.scrollHeight - pane.clientHeight - pane.scrollTop > 3) {
+    // Указатель занимает своё место в навигации и не закрывает варианты ответа.
+    const bar = dialog.open ? dialog.querySelector(':scope > .top') : root.querySelector('footer')
+    const host = bar || document.body
+    if (cue.parentElement !== host) host.insertBefore(cue, bar?.querySelector('.primary, [data-a="close"]') ?? null)
+    cue.hidden = !pane || pane.scrollHeight - pane.clientHeight - pane.scrollTop <= 3
+    // На экранах входа и выбора кейса нет нижней панели.
+    if (!cue.hidden && !bar) {
       const rect = pane.getBoundingClientRect()
-      const nav = pane.querySelector('article > .paging')
-      cue.style.bottom = Math.max(0, innerHeight - rect.bottom) + (nav?.offsetHeight || 0) + 6 + 'px'
-      const column = innerWidth > 800 && pane.querySelector('.cover > div')?.getBoundingClientRect()
-      cue.style.right = innerWidth - (column?.right ?? rect.right) + 5 + 'px'
-      cue.hidden = false
-    } else cue.hidden = true
+      cue.style.right = '6px'
+      cue.style.bottom = Math.max(0, innerHeight - rect.bottom) + 6 + 'px'
+      const box = cue.getBoundingClientRect()
+      const controls = pane.querySelectorAll('button, input, summary')
+      for (const control of controls) {
+        const b = control.getBoundingClientRect()
+        if (b.right > box.left && b.top < box.bottom && b.bottom > box.top)
+          cue.style.bottom = innerHeight - b.top + 6 + 'px'
+      }
+    }
 
     for (const box of root.querySelectorAll('header, .table-scroll')) {
       const more = box.scrollWidth > box.clientWidth + box.scrollLeft + 1
