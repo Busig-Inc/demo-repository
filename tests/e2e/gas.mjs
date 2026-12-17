@@ -96,6 +96,27 @@ async function checkCoverLayout() {
   })
   assert.deepEqual(issues, [], 'Нарушены границы текстовой колонки')
 }
+async function checkMapLayout() {
+  const viewport = page.viewportSize()
+  await play('view:map')
+  for (const [width, height] of [[1366, 768], [1200, 480], [854, 350], [320, 568]]) {
+    await page.setViewportSize({ width, height })
+    const layout = await page.evaluate(async () => {
+      await document.fonts.ready
+      const logo = document.querySelector('header strong')
+      const pins = [...document.querySelectorAll('.mapimg .pin')].map((el) => el.getBoundingClientRect())
+      return {
+        count: pins.length,
+        overlap: pins.some((a, i) => pins.slice(i + 1).some((b) =>
+          a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top,
+        )),
+        logoFits: logo.scrollWidth <= logo.clientWidth + 1,
+      }
+    })
+    assert.deepEqual(layout, { count: 8, overlap: false, logoFits: true }, 'Карта ' + width)
+  }
+  await page.setViewportSize(viewport)
+}
 async function route(sources, bank, ending, opts = {}) {
   const pure = sources === 'science'
   await play(choices('funds', sources) + ' next')
@@ -201,6 +222,7 @@ try {
   await restore(intro)
   await play('medone tin talk:0 talk:0 talk:0 next')
   const prep = await state()
+  await checkMapLayout()
   await prepare(['pavel', 'early', 'lawyer'])
   await play('fork:own guess:bank guessdone funds:loan')
   const cash = page.locator('[data-cash=loan]')

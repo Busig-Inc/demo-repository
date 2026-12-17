@@ -16,7 +16,7 @@ export function watchScroll(root, dialog) {
     const host = dialog.open ? dialog : document.body
     if (cue.parentElement !== host) host.append(cue)
     pane = dialog.open ? dialog : root.querySelector('main, .v1stage:has(.v1drawer)')
-    const card = pane?.querySelector('.wcard.float, .v1drawer')
+    const card = pane?.querySelector('.mapinfo, .v1drawer')
     if (card && card.scrollHeight > card.clientHeight + 1) pane = card
     if (pane && pane.scrollHeight - pane.clientHeight - pane.scrollTop > 3) {
       const rect = pane.getBoundingClientRect()
@@ -41,7 +41,7 @@ export function watchScroll(root, dialog) {
   const sizes = new ResizeObserver(queue)
   const changes = new MutationObserver(() => {
     sizes.disconnect()
-    for (const el of document.querySelectorAll('main, main > article, .wcard, .v1drawer, dialog, .table-scroll')) sizes.observe(el)
+    for (const el of document.querySelectorAll('main, main > article, .mapinfo, .preparation, .wcard, .v1drawer, dialog, .table-scroll')) sizes.observe(el)
     queue()
   })
   for (const el of [root, dialog]) changes.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] })

@@ -1,0 +1,54 @@
+// @vitest-environment happy-dom
+import { describe, expect, it } from 'vitest'
+import { docCard, MEET, meetingBody } from '../gas-v3/scenes.js'
+import { PLACES, worldBody, worldState } from '../gas-v3/world.js'
+
+function fragment(html) {
+  const box = document.createElement('div')
+  box.innerHTML = html
+  return box
+}
+
+describe('Подготовка', () => {
+  it('подсказка и карточка каждого отдела находятся вне схемы с восемью кнопками', () => {
+    const state = worldState()
+    const previous = state.place
+    try {
+      for (const { id } of PLACES) {
+        state.place = id
+        const view = fragment(worldBody({ preparation: '<h1>Подготовка</h1>' }))
+        expect(view.querySelector('.mapinfo h1')).toBeTruthy()
+        expect(view.querySelector('.mapinfo .wcard')).toBeTruthy()
+        expect(view.querySelectorAll('.mapimg .pin')).toHaveLength(8)
+        expect(view.querySelector('.mapimg .wcard, [data-w^="zoom:"]')).toBeNull()
+      }
+    } finally {
+      state.place = previous
+    }
+  })
+})
+
+describe('Документы и уточнения', () => {
+  it('открывает ответ в том же формате, что и документ', () => {
+    const data = ['Павел', 'Сколько времени нужно?', 'Не меньше 40%.']
+    const before = fragment(docCard(data, 'qa:2-1'))
+    expect(before.querySelector('button.doc').dataset.a).toBe('qa:2-1')
+    expect(before.textContent).not.toContain(data[2])
+    for (const who of ['Университет', 'Павел', 'Аркадий', 'Банк']) {
+      const after = fragment(docCard([who, data[1], data[2]]))
+      expect(after.querySelector('.doc .sender').textContent).toBe(who)
+      expect(after.querySelector('.doc .doc-body').textContent).toBe(data[2])
+    }
+  })
+
+  it('на каждой встрече сохраняет заданный вопрос рядом с ответом', () => {
+    for (const [id, scene] of Object.entries(MEET)) {
+      const view = fragment(meetingBody(id, [0], false, '', () => ''))
+      const [question, [, answer]] = scene.ask[0]
+      const reply = view.querySelectorAll('.meeting .doc')[1]
+      expect(reply.textContent).toContain(question)
+      expect(reply.textContent).toContain(answer)
+      expect(view.querySelector('.doc[data-a="ask:1"]')).toBeTruthy()
+    }
+  })
+})

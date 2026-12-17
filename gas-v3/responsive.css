@@ -51,20 +51,30 @@ header .wtabs button.on:focus-visible { outline-color: white }
   background: var(--wash);
   box-shadow: 1px 0 var(--line);
 }
-.wmain .wmap { display: block }
-.wmain .mapimg { margin: auto; width: min(100%, calc((100dvh - 175px) * 1.777)) }
-.planning .wmap { max-width: 1300px; margin: auto }
-.planning .preparation.folded { padding-top: 12px }
+@media (min-width: 801px) {
+  .planning:has(.wmap) { overflow: auto }
+  .planning:has(.wmap) > article {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 256px;
+  }
+}
+.mapinfo, .mapinfo > *, .doc-content { min-width: 0 }
+.doc-icon { flex: none }
+.meeting .doc:focus { outline-offset: -3px }
 .pin.planned { outline: 3px solid var(--green) }
-.pin.planned i::after { content: '✓'; position: absolute; right: -4px; top: -6px; background: white; border-radius: 50% }
+.pin.planned i::after { content: '✓'; position: absolute; right: -2px; top: -6px; background: white; border-radius: 50%; color: var(--green) }
 .pin.planned i { position: relative }
+.mapimg { container-type: inline-size }
+@container (max-width: 660px) {
+  .mapimg .pin span { display: none }
+  .mapimg .pin { padding: 2px; transform: translate(-50%, -50%) }
+  .pin i { width: 26px; height: 26px }
+}
 @media (max-width: 1100px) {
   .estimate { grid-template-columns: minmax(0, 1fr); gap: 8px }
   .estimate img { max-height: 10rem }
   .split { grid-template-columns: minmax(0, 1fr) }
-  .pin span { display: none }
-  .pin { padding: 3px; transform: scale(calc(1 / var(--z, 1))) translate(-12%, -30%) }
-  .pin i { width: 26px; height: 26px }
   .v1stage .loc .t { display: none }
 }
 @media (max-width: 800px) {
@@ -90,18 +100,19 @@ header .wtabs button.on:focus-visible { outline-color: white }
   .preparation .gains { padding-left: 1.2em }
   .wmain, .wmain .world { display: block; height: auto; overflow: auto }
   main.wmain:has(.people, .wgrid, .words, .role) { padding: var(--pad) }
-  .wmain .wmap, .wmain .world:has(.mapimg) { height: auto; padding: 0 }
-  .wmain .mapimg, .planning .mapimg, dialog .world .mapimg { width: 100%; max-height: none; height: auto }
-  .wmap .wcard.float, .planning .wcard.float {
-    position: relative;
-    inset: auto;
-    margin: 10px auto;
-    width: 100%;
-    max-height: none;
-    box-shadow: none;
+  main:has(.wmap) { overflow: auto }
+  main:has(.wmap) > article, main:has(.wmap) .world { height: auto }
+  .wmap, dialog .wmap {
+    display: flex;
+    flex-direction: column;
+    container-type: normal;
+    height: auto;
+    max-width: none;
   }
-  .wmap .wcard.float img { display: block; max-height: 150px }
-  .zoom { top: 4px; right: 4px; gap: 3px }
+  .mapimg { order: -1; width: 100% }
+  .mapinfo { width: 100%; max-height: none; overflow: visible }
+  .doc { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; padding: 10px }
+  .doc .prompt { grid-column: 2; margin-left: 0 }
   .wclose { width: 38px; height: 38px }
   .cover .talk, .cover > div, .hero.plain > div { width: 100%; max-width: none; padding-right: 0 }
   main article:has(.cover) .cover, main .hero {
@@ -206,7 +217,6 @@ article .panel:has(.comparison) { align-self: start }
 }
 
 .path-title { grid-column: 1 / -1; margin-bottom: 6px }
-.pin.planned i::after { color: var(--green) }
 main [tabindex="-1"]:focus { outline: none }
 .person[data-profile]:focus { box-shadow: inset 0 0 0 2px var(--green) }
 article:has(> .paging) > .note.warn { flex: none }
