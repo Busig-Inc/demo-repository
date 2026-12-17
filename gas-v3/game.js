@@ -1,3 +1,4 @@
+import './scrollhint.js'
 import {
   initial,
   model,
@@ -59,13 +60,13 @@ modal.addEventListener('close', () => {
 /** Запись «влетает» в кнопку Книжка. */
 function flyToBook(from, text) {
   const to = root.querySelector('[data-a="book"]')
-  if (!from || !to || !modal.open) return
-  const a = from.getBoundingClientRect(),
+  if (!from?.width || !to || !modal.open) return
+  const a = from,
     b = to.getBoundingClientRect()
   const el = document.createElement('div')
   el.className = 'flyer'
   el.textContent = text
-  el.style.cssText = `left:${a.left}px;top:${a.top}px;width:${a.width}px`
+  el.style.cssText = `left:${a.left}px;top:${a.top}px;width:${Math.max(a.width, 260)}px`
   modal.append(el)
   const dx = b.left + b.width / 2 - (a.left + a.width / 2),
     dy = b.top + b.height / 2 - (a.top + a.height / 2)
@@ -1456,8 +1457,11 @@ const devLink = () =>
     ? `<a href="${location.pathname.endsWith('/gas-v3/') || location.pathname.endsWith('/gas-v3/index.html') ? '../insulin.html' : './insulin.html'}">← Демо «Инсулин»</a>`
     : '<span></span>'
 let sheet = 0
+// Сколько листов в открытом наборе документов: кнопка «Принять» должна считать реальные листы, а не число источников.
+let sheetCount = 1
 const FACTKEY = { emp: 1, start: 1, frp: 1, istc: 1, deal: 1, know: 1, f217: 1, bayh: 1, fra: 1 }
 function paginate() {
+  sheetCount = 1
   const article = root.querySelector('article')
   const sections = [...article.children].filter(
     (el) => !el.matches('.hero, .inbox, .factline'),
@@ -1468,6 +1472,15 @@ function paginate() {
       ? [[sections[0]], sections.slice(1)]
       : sections.map((el) => [el])
   sheet = Math.min(sheet, pages.length - 1)
+  sheetCount = pages.length
+  const go = root.querySelector('footer button[data-a="next"]')
+  if (s.page === 3 && !m.pure && go?.firstChild)
+    go.firstChild.textContent =
+      sheet + 1 < pages.length
+        ? 'К следующему договору'
+        : s.terms.length
+          ? 'Подтвердить условия'
+          : 'Принять исходные условия'
   sections.forEach((el) => {
     el.hidden = !pages[sheet].includes(el)
   })
@@ -1780,7 +1793,7 @@ function click(action) {
     s.read = [...(s.read || []), s.page]
     return render(true)
   }
-  if (op === 'next' && s.page === 3 && sheet + 1 < s.funds.length) {
+  if (op === 'next' && s.page === 3 && sheet + 1 < sheetCount) {
     sheet++
     return render()
   }
@@ -1880,8 +1893,8 @@ function click(action) {
   if (op === 'back') {
     const from = s.page
     go({ 8: 7, 9: 8, 10: 9, 11: 10, 12: 11 }[s.page] ?? s.page - 1)
-    if (from === 4 && s.funds.length > 1) {
-      sheet = s.funds.length - 1
+    if (from === 4) {
+      sheet = Infinity
       render()
     }
     return
@@ -1990,13 +2003,14 @@ function click(action) {
     return meeting(task)
   }
   if (op === 'note') {
-    const from = modal.querySelector('[data-a="note"]')
+    // Место кнопки берём до перерисовки окна: после неё старая кнопка имеет нулевые размеры.
+    const from = modal.querySelector('[data-a="note"]')?.getBoundingClientRect()
     const text = (MEET[task].pick && s.pick?.[task] != null ? MEET[task].pick.opts[s.pick[task]][2] : MEET[task].result).replace(/^Записано:\s*/, '')
     if (!s.done.includes(task)) s.done.push(task)
     render()
     meeting(task)
     justNoted = true
-    flyToBook(from, text.slice(0, 80))
+    flyToBook(from, text.length > 80 ? text.slice(0, text.lastIndexOf(' ', 80)) + '…' : text)
     setTimeout(() => modal.open && modal.close(), 1000)
     return
   }
@@ -2139,10 +2153,18 @@ root.addEventListener('input', (e) => {
   if (e.target.dataset.r) return saveField(e.target.dataset.r, e.target.value)
   const k = e.target.dataset.cash
   if (!k) return
-  s.amount[k] = Math.min(999999, +String(e.target.value).replace(/\D/g, '') || 0)
+  // Пробелы между тысячами допускаем, всё остальное (минус, точка, запятая, буквы) считаем ошибкой, а не обрезаем молча.
+  const raw = String(e.target.value).replace(/[\s\u00a0\u202f]/g, '')
+  const valid = /^\d*$/.test(raw)
+  s.amount[k] = valid ? Math.min(999999, +raw || 0) : 0
   invalidate()
   render()
   const field = root.querySelector('[data-cash="' + k + '"]')
+  if (!valid)
+    field.insertAdjacentHTML(
+      'afterend',
+      '<small class="hint warn" role="alert">Введите целую сумму в долларах: только цифры, без знака и копеек.</small>',
+    )
   field.focus({ preventScroll: true })
   const end = field.value.length
   field.setSelectionRange?.(end, end)
